@@ -1,0 +1,10 @@
+{
+  "name": "wristdot-setup",
+  "version": "0.5.13",
+  "devDependencies": {
+    "@aiot-toolkit/jsc": "1.0.10",
+    "adm-zip": "0.5.16",
+    "aiot-toolkit": "2.0.5"
+  },
+  "private": true
+}

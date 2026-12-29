@@ -1,0 +1,13 @@
+{
+  "name": "wristdot",
+  "version": "0.5.13",
+  "private": true,
+  "description": "Self-hosted DOT messaging for Xiaomi Smart Band 9 Pro",
+  "scripts": {
+    "package": "node tools/package.cjs",
+    "test": "node tools/package.cjs && node --test tests/*.test.cjs && node build/workflow/wrist.cjs simulate"
+  },
+  "devDependencies": {
+    "adm-zip": "0.5.16"
+  }
+}

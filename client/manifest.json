@@ -1,0 +1,34 @@
+{
+  "package": "org.wristdot.band",
+  "name": "腕上DOT",
+  "versionName": "0.5.13",
+  "versionCode": 40,
+  "minPlatformVersion": 1200,
+  "deviceTypeList": [
+    "watch"
+  ],
+  "icon": "/common/dot.png",
+  "features": [
+    {
+      "name": "system.fetch"
+    },
+    {
+      "name": "system.storage"
+    }
+  ],
+  "config": {
+    "designWidth": 336,
+    "logLevel": "error"
+  },
+  "router": {
+    "entry": "pages/index",
+    "pages": {
+      "pages/index": {
+        "component": "index"
+      }
+    }
+  },
+  "display": {
+    "backgroundColor": "#000000"
+  }
+}

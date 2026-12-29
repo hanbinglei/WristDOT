@@ -1,0 +1,298 @@
+<template>
+  <div class="screen" ontouchstart="touchStart" ontouchmove="touchMove" ontouchend="touchEnd">
+    <div if="{{!v.typing}}" class="main">
+      <div class="top">
+        <image class="dot" src="/common/dot.png"></image>
+        <text class="title">{{v.title}}</text>
+      </div>
+      <text if="{{!v.turn}}" class="line">{{v.line}}</text>
+      <div if="{{v.primary}}" class="list">
+        <text if="{{v.lettersEntry}}" class="mailDoor" onclick="letters">DOT 来信</text>
+        <text class="ask" onclick="ask">问 DOT</text>
+        <div class="secondary">
+          <text class="shortcut" onclick="recent">{{v.recent}}</text>
+          <text class="shortcut" onclick="remind">稍后提醒</text>
+        </div>
+      </div>
+      <div if="{{v.otherMenu}}" class="list">
+        <text class="{{v.optionStyle}}" for="{{v.options}}" onclick="choose($idx)">{{$item}}</text>
+      </div>
+      <div if="{{v.waitCard}}" class="waitCard">
+        <text class="sentBody">{{v.body}}</text>
+        <text class="follow" onclick="watchReply">等回信 3 分钟</text>
+      </div>
+      <div if="{{v.turn}}" class="reading" onclick="turn">
+        <text class="paragraph">{{v.body}}</text>
+      </div>
+      <div if="{{v.lastArticle}}" class="card">
+        <text class="paragraph">{{v.body}}</text>
+      </div>
+      <div if="{{v.card}}" class="card">
+        <text class="body">{{v.body}}</text>
+      </div>
+      <div class="actions">
+        <text if="{{v.left}}" class="left" onclick="left">{{v.left}}</text>
+        <text if="{{v.turn}}" class="pageCount" onclick="turn">{{v.pageCount}}</text>
+        <div if="{{!v.turn}}">
+          <text if="{{v.right}}" class="{{v.rightStyle}}" onclick="right">{{v.right}}</text>
+        </div>
+      </div>
+    </div>
+    <div if="{{v.portrait}}" class="main">
+      <text if="{{v.hasText}}" class="typed" onclick="edit">{{v.typed}}</text>
+      <text if="{{v.placeholder}}" class="placeholder" onclick="edit">输入文字</text>
+      <text class="hint" onclick="more">{{v.hint}}</text>
+      <div if="{{v.pad}}" class="keyboard">
+        <div if="{{v.regular}}" class="shortcuts">
+          <div class="toolHit" ontouchstart="press(20)" onclick="utility"><text class="tool" style="background-color: {{held === 20 ? '#354bc0' : '#172333'}}">{{v.utility}}</text></div>
+          <div class="toolHit" ontouchstart="press(21)" onclick="mode"><text class="tool" style="background-color: {{held === 21 ? '#354bc0' : '#172333'}}">{{v.middle}}</text></div>
+          <div class="toolHit" ontouchstart="press(22)" onclick="done"><text class="finish" style="background-color: {{held === 22 ? '#354bc0' : '#8ac7ff'}}; color: {{held === 22 ? '#ffffff' : '#081522'}}">{{v.doneText}}</text></div>
+        </div>
+        <div if="{{v.compact}}" class="shortcuts">
+          <div class="composeHit" ontouchstart="press(23)" onclick="utility"><text class="composeTool" style="background-color: {{held === 23 ? '#354bc0' : '#162334'}}">{{v.utility}}</text></div>
+          <div class="composeHit" ontouchstart="press(24)" onclick="mode"><text class="composeTool" style="background-color: {{held === 24 ? '#354bc0' : '#162334'}}">{{v.middle}}</text></div>
+        </div>
+        <div if="{{v.compact}}" class="picks">
+          <div if="{{v.hasCandidates}}" class="pickRow">
+            <div class="pickHit" ontouchstart="pickPress(0)" onclick="choose(0)">
+              <text class="pickWord" style="background-color: {{held === 12 ? '#354bc0' : '#9ad3ff'}}; color: {{held === 12 ? '#ffffff' : '#071725'}}">{{v.pick0}}</text>
+            </div>
+            <div if="{{v.slot1}}" class="pickHit" ontouchstart="pickPress(1)" onclick="choose(1)">
+              <text class="pickWord" style="background-color: {{held === 13 ? '#354bc0' : '#1c3046'}}; color: {{held === 13 ? '#ffffff' : '#f3f7ff'}}">{{v.pick1}}</text>
+            </div>
+            <div if="{{v.slot2}}" class="pickHit" ontouchstart="pickPress(2)" onclick="choose(2)">
+              <text class="pickWord" style="background-color: {{held === 14 ? '#354bc0' : '#1c3046'}}; color: {{held === 14 ? '#ffffff' : '#f3f7ff'}}">{{v.pick2}}</text>
+            </div>
+          </div>
+          <text if="{{v.noCandidates}}" class="emptyPick">继续输入</text>
+          <div class="sideHit" ontouchstart="press(25)" onclick="erase"><text class="del" style="background-color: {{held === 25 ? '#354bc0' : '#292a2d'}}">删</text></div>
+        </div>
+        <div if="{{v.regular}}" class="ribbon">
+          <div class="sideHit" ontouchstart="press(26)" onclick="language"><text class="lang" style="background-color: {{held === 26 ? '#354bc0' : '#1c3046'}}">{{v.language}}</text></div>
+          <div class="track">
+            <text if="{{v.blank}}" class="space" style="background-color: {{held === 27 ? '#354bc0' : '#242528'}}" ontouchstart="press(27)" onclick="space">空格</text>
+            <div if="{{v.soloAgain}}" class="words">
+              <text class="again" style="background-color: {{held === 28 ? '#354bc0' : '#1c364e'}}" ontouchstart="press(28)" onclick="reselect">改选</text>
+              <text class="word" style="background-color: {{held === 29 ? '#354bc0' : '#242528'}}" ontouchstart="press(29)" onclick="space">空格</text>
+            </div>
+            <div if="{{v.hasSuggest}}" class="words">
+              <text class="rechoose" style="background-color: {{held === 30 ? '#354bc0' : '#242528'}}" ontouchstart="press(30)" onclick="reselect">改选</text>
+              <text class="suggest" style="background-color: {{held === 31 ? '#354bc0' : '#1c364e'}}" ontouchstart="press(31)" onclick="suggest">{{v.suggest}}</text>
+              <text class="rechoose" style="background-color: {{held === 32 ? '#354bc0' : '#242528'}}" ontouchstart="press(32)" onclick="space">空格</text>
+            </div>
+          </div>
+          <div class="sideHit" ontouchstart="press(33)" onclick="erase"><text class="del" style="background-color: {{held === 33 ? '#354bc0' : '#292a2d'}}">删</text></div>
+        </div>
+        <div class="grid">
+          <div class="capHit" ontouchstart="press(0)" onclick="select">
+            <div class="cap" style="background-color: {{held === 0 ? '#354bc0' : '#28292c'}}">
+              <text class="keyName">{{v.headKey}}</text>
+            </div>
+          </div>
+          <div class="capHit" for="{{v.tiles}}" ontouchstart="groupPress($idx)" onclick="group($idx)">
+            <div class="cap" style="background-color: {{held === 1 + $idx ? '#354bc0' : '#28292c'}}">
+              <text if="{{$item.num}}" class="keyNum">{{$item.num}}</text>
+              <text class="keyName">{{$item.label}}</text>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div if="{{v.letters}}" class="choices">
+        <text if="{{v.filterText}}" class="filterKey" style="background-color: {{held === 35 ? '#354bc0' : '#1c3046'}}" ontouchstart="press(35)" onclick="filterWords">{{v.filterText}}</text>
+        <text if="{{v.counter}}" class="counter" style="background-color: {{held === 36 ? '#354bc0' : '#000000'}}" ontouchstart="press(36)" onclick="cycleWords">{{v.counter}}</text>
+        <text if="{{v.panelBack}}" class="panelBack" style="background-color: {{held === 37 ? '#354bc0' : '#202730'}}" ontouchstart="press(37)" onclick="closeWords">返回</text>
+      </div>
+      <div if="{{v.letters}}" class="pad">
+        <div class="letterHit" for="{{v.keys}}" ontouchstart="press($idx)" onclick="key($idx)"><text class="letter" style="background-color: {{held === $idx ? '#354bc0' : '#28292c'}}">{{$item}}</text></div>
+      </div>
+      <div if="{{v.numbers}}" class="nums">
+        <div class="padHit" for="{{v.keys}}" ontouchstart="press($idx)" onclick="key($idx)"><text class="key" style="background-color: {{held === $idx ? '#354bc0' : '#23262a'}}">{{$item}}</text></div>
+      </div>
+      <div if="{{v.normal}}" class="bar">
+        <div if="{{v.switcher}}" class="cmdHit" ontouchstart="press(38)" onclick="mode"><text class="cmd" style="background-color: {{held === 38 ? '#354bc0' : '#303337'}}">{{v.switcher}}</text></div>
+        <div class="cmdHit" ontouchstart="press(39)" onclick="erase"><text class="cmd" style="background-color: {{held === 39 ? '#354bc0' : '#303337'}}">{{v.eraseText}}</text></div>
+        <div if="{{v.doneText}}" class="cmdHit" ontouchstart="press(40)" onclick="done"><text class="ok" style="background-color: {{held === 40 ? '#354bc0' : '#8ac7ff'}}; color: {{held === 40 ? '#ffffff' : '#081522'}}">{{v.doneText}}</text></div>
+      </div>
+      <text if="{{v.pinPad}}" class="left" onclick="back">取消</text>
+    </div>
+  </div>
+</template>
+<script>
+import createClient from '../../logic.js'
+import fetch from '@system.fetch'
+import storage from '@system.storage'
+import sessionStore from '../../session.js'
+import googleTransport from '../../google-transport.js'
+import decodeGoogle from '../../google-codec.js'
+let app,releaseTimer,pressedAt
+export default {
+  private: { held:-1, v:{typing:false,options:[],keys:[]} },
+  onInit(){
+    const endpoint="__WD_ENDPOINT__"
+    const session=sessionStore(storage,'__WD_SLOT__',()=>Date.now(),(fn,ms)=>setTimeout(fn,ms),id=>clearTimeout(id))
+    app=createClient(v=>{
+      const prev=this.v
+      if(!v.typing||!prev||prev.pad!==v.pad||prev.letters!==v.letters||prev.numbers!==v.numbers)this.release()
+      if(v.pad){
+        // 选择键单独更新。相同字母布局沿用原来的八个键，候选只传三个显示值。
+        const head=v.caps[0]
+        const same=prev&&prev.pad&&prev.language===v.language&&(v.language==='中'||prev.headKey===head)
+        const choices=v.hasCandidates?v.options:null
+        v={typing:true,portrait:true,pad:true,numbers:false,letters:false,
+          typed:v.typed,hint:v.hint,hasText:v.hasText,placeholder:v.placeholder,
+          headKey:head,tiles:same?prev.tiles:v.tiles.slice(1),language:v.language,
+          utility:v.utility,middle:v.middle,doneText:v.doneText,regular:v.regular,compact:v.compact,
+          more:v.more,suggest:v.suggest,hasSuggest:v.hasSuggest,blank:v.blank,soloAgain:v.soloAgain,
+          hasCandidates:v.hasCandidates,noCandidates:v.noCandidates,
+          slot1:!!choices&&choices.length>1,slot2:!!choices&&choices.length>2,
+          pick0:choices?choices[0]:'',pick1:choices&&choices[1]||'',pick2:choices&&choices[2]||''}
+      }
+      if(prev&&prev.pad&&v.pad){
+        for(const field in v)if(prev[field]!==v[field])prev[field]=v[field]
+      }else if(prev&&prev.numbers&&v.numbers&&prev.pinPad===v.pinPad){
+        // 取码与普通数字键盘各自保持布局，换模式时重新挂载。
+        if(prev.typed!==v.typed)prev.typed=v.typed
+        if(prev.hint!==v.hint)prev.hint=v.hint
+        if(prev.hasText!==v.hasText)prev.hasText=v.hasText
+        if(prev.placeholder!==v.placeholder)prev.placeholder=v.placeholder
+      }else if(prev&&prev.turn&&v.turn&&prev.title===v.title&&prev.left===v.left){
+        // 同一封信的连续阅读页共用标题和操作区，末页重新显示回复按钮。
+        prev.body=v.body
+        prev.line=v.line
+        prev.pageCount=v.pageCount
+        prev.right=v.right
+      }else{this.v=v;return}
+      /*PREVIEW_PAD*/
+    },googleTransport(endpoint,opts=>fetch.fetch(opts),decodeGoogle),endpoint,()=>Date.now(),(fn,ms)=>setTimeout(fn,ms),id=>clearTimeout(id),session)
+  },
+  onShow(){if(app)app.refresh()},
+  onHide(){this.release();if(app&&app.hide)app.hide()},
+  onDestroy(){this.release();if(app)app.close();app=null},
+  onBackPress(){this.release();return app?app.act('back'):false},
+  press(i){
+    if(releaseTimer!=null)clearTimeout(releaseTimer)
+    pressedAt=Date.now()
+    this.held=Number(i)
+    releaseTimer=setTimeout(()=>this.release(),650)
+  },
+  pickPress(i){this.press(12+Number(i))},
+  groupPress(i){this.press(1+Number(i))},
+  group(i){app.key(1+Number(i))},
+  release(){
+    if(releaseTimer!=null)clearTimeout(releaseTimer)
+    releaseTimer=null
+    if(this.held!==-1)this.held=-1
+  },
+  touchStart(e){if(app&&app.touch&&app.touch('start',e))this.release()},
+  touchMove(e){if(app&&app.touch&&app.touch('move',e))this.release()},
+  touchEnd(e){
+    if(this.held>=0){
+      const wait=72-(Date.now()-pressedAt)
+      if(wait>0){
+        clearTimeout(releaseTimer)
+        releaseTimer=setTimeout(()=>this.release(),wait)
+      }else this.release()
+    }
+    if(app&&app.touch&&app.touch('end',e))this.release()
+  },
+  back(){app.act('back')},
+  left(){app.act('left')},
+  right(){app.act('right')},
+  turn(){app.act('turn')},
+  filterWords(){app.choose(0)},
+  cycleWords(){app.choose(1)},
+  closeWords(){app.choose(2)},
+  ask(){app.choose(0)},
+  recent(){app.choose(1)},
+  letters(){app.act('letters')},
+  watchReply(){app.act('watch')},
+  reselect(){app.act('reselect')},
+  suggest(){app.act('suggest')},
+  more(){if(this.v.more)app.act('more')},
+  remind(){app.choose(2)},
+  edit(){app.act('edit')},
+  mode(){app.act('mode')},
+  utility(){app.act('utility')},
+  language(){app.act('language')},
+  space(){app.act('space')},
+  select(){app.act('select')},
+  erase(){app.act('erase')},
+  done(){app.act('done')},
+  choose(i){app.choose(Number(i))},
+  key(i){app.key(Number(i))}
+}
+</script>
+<style>
+.screen { width:336px; height:480px; background-color:#000000; }
+.main { width:336px; height:480px; align-items:center; flex-direction:column; }
+.top { width:300px; height:86px; padding-top:14px; align-items:center; justify-content:center; }
+.dot { width:50px; height:50px; margin-right:14px; }
+.title { font-size:33px; font-weight:bold; color:#ffffff; }
+.line { width:298px; height:40px; font-size:22px; color:#92c7f9; text-align:center; }
+.list { width:302px; height:251px; align-items:center; justify-content:center; flex-direction:column; }
+.option { width:294px; height:76px; margin-bottom:6px; border-radius:30px; background-color:#202225; font-size:29px; text-align:center; color:#f8f9fa; }
+.getPin { width:284px; height:96px; border-radius:40px; background-color:#8ac7ff; font-size:30px; font-weight:bold; text-align:center; color:#091626; }
+.fallback { width:170px; height:68px; border-radius:34px; background-color:#242628; color:#e7e9ea; text-align:center; font-size:24px; }
+.waitCard { width:296px; height:237px; margin-top:7px; margin-bottom:7px; flex-direction:column; align-items:center; justify-content:center; background-color:#151e28; border-radius:36px; }
+.sentBody { width:264px; height:144px; font-size:26px; text-align:center; color:#ffffff; }
+.follow { width:266px; height:68px; border-radius:34px; font-size:26px; text-align:center; color:#092038; background-color:#8ac7ff; }
+.again { width:94px; height:54px; font-size:23px; text-align:center; color:#a8d6ff; background-color:#1c364e; border-radius:27px; }
+.rechoose { width:60px; height:58px; font-size:21px; text-align:center; color:#d9e8fc; }
+.suggest { width:72px; height:54px; font-size:23px; text-align:center; color:#b5dcff; background-color:#1c364e; border-radius:25px; }
+.card { width:296px; height:237px; margin-top:7px; margin-bottom:7px; align-items:center; justify-content:center; background-color:#191c20; border-radius:36px; }
+.paragraph { width:274px; height:226px; font-size:29px; text-align:left; color:#f7f9fd; }
+.body { width:264px; height:210px; font-size:27px; text-align:center; color:#ffffff; }
+.actions { width:310px; height:82px; justify-content:center; align-items:center; }
+.left { width:116px; height:68px; border-radius:34px; margin-right:8px; background-color:#242628; color:#e7e9ea; text-align:center; font-size:25px; }
+.right { width:156px; height:68px; border-radius:34px; background-color:#f4f5f5; color:#111316; text-align:center; font-size:25px; font-weight:bold; }
+.mailDoor { width:292px; height:72px; margin-bottom:4px; font-size:28px; font-weight:bold; text-align:center; color:#deecff; background-color:#233c60; border-radius:32px; }
+.ask { width:292px; height:78px; margin:4px; text-align:center; font-size:31px; font-weight:bold; color:#091626; background-color:#8ac7ff; border-radius:35px; }
+.secondary { width:308px; height:82px; justify-content:center; align-items:center; }
+.shortcut { width:142px; height:74px; margin:4px; font-size:26px; text-align:center; color:#e0efff; background-color:#172333; border-radius:36px; }
+.placeholder { width:260px; height:52px; padding-top:10px; font-size:26px; text-align:center; color:#9ba5b2; }
+.typed { width:278px; height:52px; padding-top:10px; font-size:27px; text-align:center; color:#ffffff; }
+.hint { width:287px; height:34px; font-size:21px; text-align:center; color:#75bdff; }
+.keyboard { width:336px; height:387px; flex-direction:column; align-items:center; }
+.shortcuts { width:312px; height:60px; justify-content:center; align-items:center; }
+.toolHit { width:104px; height:60px; justify-content:center; align-items:center; }
+.tool { width:98px; height:54px; font-size:23px; text-align:center; color:#c4deff; background-color:#172333; border-radius:27px; }
+.finish { width:100px; height:54px; font-size:23px; font-weight:bold; text-align:center; color:#081522; background-color:#8ac7ff; border-radius:27px; }
+.ribbon { width:328px; height:64px; align-items:center; justify-content:center; }
+.sideHit { width:66px; height:64px; justify-content:center; align-items:center; }
+.lang { width:56px; height:58px; font-size:26px; font-weight:bold; text-align:center; color:#a5d2ff; background-color:#1c3046; border-radius:28px; }
+.del { width:56px; height:58px; font-size:24px; text-align:center; color:#ffffff; background-color:#292a2d; border-radius:28px; }
+.track { width:196px; height:58px; align-items:center; justify-content:center; background-color:#242528; border-radius:29px; }
+.space { width:190px; height:58px; border-radius:29px; font-size:23px; text-align:center; color:#e5e8ec; }
+.rechoose, .word { border-radius:26px; }
+.words { width:192px; height:58px; align-items:center; justify-content:center; }
+.word { flex:1; height:58px; text-align:center; color:#ffffff; font-size:22px; }
+.reading { width:298px; height:292px; align-items:center; justify-content:center; background-color:#15191f; border-radius:32px; }
+.pageCount { width:172px; height:68px; font-size:22px; text-align:center; color:#9ad3ff; }
+.composeHit { width:156px; height:60px; justify-content:center; align-items:center; }
+.composeTool { width:150px; height:52px; font-size:23px; text-align:center; color:#cadff5; background-color:#162334; border-radius:24px; }
+.picks { width:312px; height:64px; align-items:center; }
+.pickRow { width:246px; height:64px; align-items:center; }
+.pickHit { flex:1; height:64px; align-items:center; }
+.pickWord { flex:1; height:60px; margin:2px; font-size:25px; font-weight:bold; text-align:center; border-radius:20px; }
+.emptyPick { width:246px; height:64px; font-size:22px; text-align:center; color:#9ba5b2; }
+.grid { width:312px; height:228px; flex-wrap:wrap; justify-content:center; }
+.capHit { width:104px; height:76px; justify-content:center; align-items:center; }
+.cap { width:100px; height:70px; flex-direction:column; align-items:center; justify-content:center; border-radius:25px; background-color:#28292c; }
+.keyNum { width:90px; height:21px; font-size:18px; text-align:center; color:#95c9fa; }
+.keyName { width:98px; height:33px; font-size:26px; text-align:center; color:#f8f9fc; }
+.choices { width:324px; height:67px; justify-content:center; align-items:center; }
+.filterKey { width:102px; height:58px; font-size:24px; text-align:center; color:#b9dcff; background-color:#1c3046; border-radius:26px; }
+.counter { width:104px; height:62px; font-size:23px; text-align:center; color:#9ad3ff; }
+.panelBack { width:102px; height:58px; font-size:24px; text-align:center; color:#deebff; background-color:#202730; border-radius:26px; }
+.pad { width:312px; height:282px; flex-wrap:wrap; justify-content:center; }
+.letterHit { width:104px; height:94px; justify-content:center; align-items:center; }
+.nums { width:312px; height:296px; flex-wrap:wrap; justify-content:center; }
+.padHit { width:104px; height:74px; justify-content:center; align-items:center; }
+.cmdHit { width:92px; height:72px; justify-content:center; align-items:center; }
+.letter { width:100px; height:88px; text-align:center; border-radius:26px; font-size:25px; color:#ffffff; background-color:#28292c; }
+.key { width:100px; height:70px; text-align:center; border-radius:24px; font-size:27px; color:#ffffff; background-color:#23262a; }
+.bar { width:294px; height:76px; justify-content:center; align-items:center; }
+.cmd { width:90px; height:64px; font-size:24px; text-align:center; background-color:#303337; color:#ffffff; border-radius:30px; }
+.ok { width:90px; height:64px; font-size:24px; text-align:center; color:#081522; background-color:#8ac7ff; border-radius:30px; }
+/* 按下与松开直接切换底色，短按由 touchEnd 保持可见，不再叠加颜色过渡。 */
+</style>
