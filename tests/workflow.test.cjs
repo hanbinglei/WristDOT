@@ -45,7 +45,7 @@ test('Workflow 解包后逐文件摘要校验，客户端只有占位符，未�
  const sums=JSON.parse(read('CHECKSUMS.json'))
  assert.deepEqual(z.getEntries().map(e=>e.entryName).sort(),['CHECKSUMS.json',...Object.keys(sums)].sort())
  for(const [name,sum] of Object.entries(sums)){
-   assert.match(name,/^(?:template\/|private\/|google\/|engine\/|PROMPT\.txt|README\.md|START\.html|START_HERE\.md|WORKFLOW\.md|RECOVERY\.md|SOURCES\.md|wrist\.cjs|rehearsal\.cjs|Start-Windows\.cmd)/)
+   assert.match(name,/^(?:template\/|private\/|google\/|engine\/|PROMPT(?:\.en)?\.txt|README(?:\.en)?\.md|START\.html|START_HERE\.md|WORKFLOW\.md|RECOVERY\.md|SOURCES\.md|wrist\.cjs|rehearsal\.cjs|Start-Windows\.cmd)/)
    assert.doesNotMatch(name,/\.rpk|\.env|\.key|\.pem|\.log|node_modules|[.][.]/i)
    assert.equal(digest(z.readFile(name)),sum)
    assert.doesNotMatch(read(name),/https:\/\/script\.google\.com\/macros\/s\/[a-z0-9_-]{25,}|[\w.+-]+@[\w.-]+\.[a-z]{2,}|-----BEGIN .*PRIVATE KEY/i)
@@ -65,6 +65,13 @@ test('随包启动提示词可直接交给 Dot 引导配置',()=>{
  for(const item of ['README.md','七步','风险','撤销','配对码','授权','真实发信'])assert.ok(prompt.includes(item),item)
  assert.ok(read('README.md').includes('[PROMPT.txt](PROMPT.txt)'))
 })
+test('English setup covers both package types and keeps sensitive input local',()=>{
+ const guide=read('README.en.md'),prompt=read('PROMPT.en.txt')
+ assert.ok(read('README.md').includes('](README.en.md)'))
+ assert.equal([...guide.matchAll(/^## [1-7]\. /gm)].length,7)
+ for(const term of ['Universal','Personal','node wrist.cjs prepare','node wrist.cjs build','lockMyBand','activateMyBand24h','Never deploy','确认发送','Privacy and shutdown'])assert.ok(guide.includes(term),term)
+ for(const term of ['README.en.md','seven-step','risk','private addresses','permission','undo'])assert.ok(prompt.includes(term),term)
+})
 function freshAccount(value){
  const a=account()
  delete a.db.WD_OWNER
@@ -77,10 +84,10 @@ test('R2 根入口包含七步交接、可用的本地链接和备用路径',()=
  assert.deepEqual([...guide.matchAll(/^### (\d+) · .+?\/  ([A-E]\d?)$/gm)].map(m=>m[1]+m[2]),
    ['1A','2B','3C','4D','5E1','6E2','7E3'])
  for(const step of ['A','B','C','D','E1','E2','E3'])assert.ok(read('RECOVERY.md').includes('| '+step+' '))
- for(const name of ['README.md','WORKFLOW.md','START_HERE.md','RECOVERY.md','SOURCES.md','START.html']){
+ for(const name of ['README.md','README.en.md','WORKFLOW.md','START_HERE.md','RECOVERY.md','SOURCES.md','START.html']){
    const prose=read(name).split('<script>')[0]
    for(const [,ref] of prose.matchAll(/(?:\]\(|href=")([^)"\s]+)/g)){
-     if(!ref.startsWith('https://'))assert.ok(z.getEntry(ref),name+' -> '+ref)
+     if(!ref.startsWith('https://')&&!ref.startsWith('#'))assert.ok(z.getEntry(ref),name+' -> '+ref)
    }
  }
  for(const term of ['云端电脑','整箱只读','本人确认','撤销','未验证真实往返','专属 RPK'])assert.ok(guide.includes(term))

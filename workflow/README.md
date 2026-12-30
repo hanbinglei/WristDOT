@@ -1,3 +1,5 @@
+[English setup guide](README.en.md) · [English prompt](PROMPT.en.txt) · **简体中文**
+
 # 腕上DOT · 请和我的 Dot 一起配置
 
 **给佩戴者**　把完整的原始 ZIP 交给自己的 Dot，复制根目录 [PROMPT.txt](PROMPT.txt) 的全文发给它，或直接发下面这句话。

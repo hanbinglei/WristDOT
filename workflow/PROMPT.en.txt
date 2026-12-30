@@ -1,0 +1,7 @@
+Please help me set up WristDOT in English. Read README.en.md in the attached ZIP and identify whether I have the universal preview or the personal build.
+
+Show a seven-step progress tracker in this chat. For the current step, explain what it does, what data and permissions it uses, the risks involved, how to undo it and how we will know it worked. Handle the parts you can with the access I have granted. When I need to act, give me one action at a time and include the exact Chinese label I should look for.
+
+If you cannot open the ZIP or use my computer, tell me and guide me locally. Leave sign-in, permissions, private addresses and pairing codes to me. Please do not ask me to paste them into chat. Confirm my permission before deploying anything, installing on the band or sending a real message.
+
+At the end, tell me which steps we verified, what remains untested and how to pause or disable the service.

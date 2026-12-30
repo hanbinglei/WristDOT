@@ -16,13 +16,22 @@ function scan(b){
   }
   return z
 }
-for(const f of [prefix+'-Prompt.zip','WristDOT-Workflow-0.5.13-Dot-R2-Prompt.zip']){
+for(const f of [prefix+'-EN-ZH.zip','WristDOT-Workflow-0.5.13-Dot-R2-EN-ZH.zip']){
   const b=read(f)
   assert.equal(read(f+'.sha256').toString().trim(),hash(b)+'  '+f)
   const z=scan(b)
   assert.equal(z.readAsText('PROMPT.txt'),fs.readFileSync('workflow/PROMPT.txt','utf8').replaceAll('\r',''))
   assert.ok(z.readAsText('README.md').includes('[PROMPT.txt](PROMPT.txt)'))
-  if(f===prefix+'-Prompt.zip'){
+  for(const name of ['README.en.md','PROMPT.en.txt']){
+    assert.equal(z.readAsText(name),fs.readFileSync('workflow/'+name,'utf8').replaceAll('\r',''))
+    assert.ok(z.readAsText('README.md').includes(']('+name+')'),name)
+  }
+  for(const name of ['README.md','README.en.md']){
+    for(const [,ref] of z.readAsText(name).matchAll(/\]\(([^)\s]+)\)/g)){
+      if(!ref.startsWith('https://')&&!ref.startsWith('#'))assert.ok(z.getEntry(ref),name+' -> '+ref)
+    }
+  }
+  if(f===prefix+'-EN-ZH.zip'){
     const entries=z.readAsText('SHA256SUMS.txt').trim().split('\n')
     assert.ok(entries.some(row=>row.endsWith('  PROMPT.txt')))
     assert.equal(entries.length,z.getEntries().length-1)

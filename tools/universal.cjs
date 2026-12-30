@@ -114,14 +114,16 @@ function save(file,buf){
 function pack(rpk){
   verify(rpk)
   const abp=nativeCompanion();audit(abp)
-  const files={'README.md':read('universal/README.md'),'PROMPT.txt':read('workflow/PROMPT.txt'),[app]:rpk,[plugin]:abp,
+  const files={'README.md':read('universal/README.md').replaceAll('](../workflow/',']('),
+    'README.en.md':read('workflow/README.en.md'),'PROMPT.en.txt':read('workflow/PROMPT.en.txt'),
+    'PROMPT.txt':read('workflow/PROMPT.txt'),[app]:rpk,[plugin]:abp,
     'google/Code.gs':read('google/Code.gs'),'google/appsscript.json':read('google/appsscript.json'),
     'private/Private.gs':read('private/Private.gs'),'SECURITY.md':read('universal/SECURITY.md')}
   files['SHA256SUMS.txt']=Object.entries(files).map(([f,b])=>sha(b)+'  '+f+'\n').join('')
   const buf=archive(files);audit(buf)
   save(plugin,abp)
-  save(prefix+'-Prompt.zip',buf)
-  save(prefix+'-Prompt.zip.sha256',Buffer.from(sha(buf)+'  '+prefix+'-Prompt.zip\n'))
+  save(prefix+'-EN-ZH.zip',buf)
+  save(prefix+'-EN-ZH.zip.sha256',Buffer.from(sha(buf)+'  '+prefix+'-EN-ZH.zip\n'))
 }
 if(require.main===module){
   const mode=process.argv[2]
