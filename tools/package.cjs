@@ -3,7 +3,7 @@
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto')
 const Zip=require('adm-zip'),assert=require('node:assert/strict')
 const version=require('../package.json').version
-const file='dist/WristDOT-Workflow-'+version+'-Dot-R2.zip'
+const file='dist/WristDOT-Workflow-'+version+'-Dot-R2-Prompt.zip'
 const digest=b=>crypto.createHash('sha256').update(b).digest('hex')
 const read=f=>fs.readFileSync(f,'utf8').replaceAll('\r','')
 function pack(){
@@ -13,7 +13,7 @@ function pack(){
     assert(!files[name]&&!name.includes('..'))
     files[name]=Buffer.from(body)
   }
-  for(const f of ['README.md','START_HERE.md','WORKFLOW.md','RECOVERY.md','SOURCES.md','wrist.cjs','rehearsal.cjs'])put(f,read('workflow/'+f))
+  for(const f of ['README.md','PROMPT.txt','START_HERE.md','WORKFLOW.md','RECOVERY.md','SOURCES.md','wrist.cjs','rehearsal.cjs'])put(f,read('workflow/'+f))
   put('Start-Windows.cmd',read('workflow/Start-Windows.cmd').replaceAll('\n','\r\n'))
   for(const f of ['google/Code.gs','google/appsscript.json','private/Private.gs','engine/package.json','engine/package-lock.json'])put(f,read(f))
   const payload=['google/appsscript.json','google/Code.gs','private/Private.gs'].map(read)

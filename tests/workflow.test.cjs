@@ -45,7 +45,7 @@ test('Workflow 解包后逐文件摘要校验，客户端只有占位符，未�
  const sums=JSON.parse(read('CHECKSUMS.json'))
  assert.deepEqual(z.getEntries().map(e=>e.entryName).sort(),['CHECKSUMS.json',...Object.keys(sums)].sort())
  for(const [name,sum] of Object.entries(sums)){
-   assert.match(name,/^(?:template\/|private\/|google\/|engine\/|README\.md|START\.html|START_HERE\.md|WORKFLOW\.md|RECOVERY\.md|SOURCES\.md|wrist\.cjs|rehearsal\.cjs|Start-Windows\.cmd)/)
+   assert.match(name,/^(?:template\/|private\/|google\/|engine\/|PROMPT\.txt|README\.md|START\.html|START_HERE\.md|WORKFLOW\.md|RECOVERY\.md|SOURCES\.md|wrist\.cjs|rehearsal\.cjs|Start-Windows\.cmd)/)
    assert.doesNotMatch(name,/\.rpk|\.env|\.key|\.pem|\.log|node_modules|[.][.]/i)
    assert.equal(digest(z.readFile(name)),sum)
    assert.doesNotMatch(read(name),/https:\/\/script\.google\.com\/macros\/s\/[a-z0-9_-]{25,}|[\w.+-]+@[\w.-]+\.[a-z]{2,}|-----BEGIN .*PRIVATE KEY/i)
@@ -59,6 +59,11 @@ test('Workflow 解包后逐文件摘要校验，客户端只有占位符，未�
  assert.match(code,/WD_DIRECT/)
  assert.match(code,/WD_SESSION_HOURS/)
  assert.deepEqual(JSON.parse(read('google/appsscript.json')).oauthScopes.map(s=>s.split('/').at(-1)).sort(),['gmail.readonly','gmail.send'])
+})
+test('随包启动提示词可直接交给 Dot 引导配置',()=>{
+ const prompt=read('PROMPT.txt')
+ for(const item of ['README.md','七步','风险','撤销','配对码','授权','真实发信'])assert.ok(prompt.includes(item),item)
+ assert.ok(read('README.md').includes('[PROMPT.txt](PROMPT.txt)'))
 })
 function freshAccount(value){
  const a=account()

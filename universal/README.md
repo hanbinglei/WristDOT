@@ -1,6 +1,6 @@
 # 腕上DOT · 通用安装包 0.6.0-preview.1
 
-**佩戴者**　将从 [WristDOT 发布页](https://github.com/hanbinglei/WristDOT/releases/tag/v0.6.0-preview.1) 下载的完整原始 ZIP 交给自己的 Dot，再说一句话。
+**佩戴者**　将从 [WristDOT 发布页](https://github.com/hanbinglei/WristDOT/releases/tag/v0.6.0-preview.1-prompt) 下载的完整原始 ZIP 交给自己的 Dot，复制根目录 [PROMPT.txt](PROMPT.txt) 的全文发给它，或直接发下面这句话。
 
 > 请读 README.md，带我配置腕上DOT。请在聊天里画出进度，每一步说明用途、风险和如何撤销，能代办的请代办，需要我操作时只告诉我下一件事。
 
@@ -33,7 +33,7 @@
 
 先解释安装会写入设备，电脑蓝牙可能暂时打断手机同步。本人允许后，在 AstroBox 的插件管理中导入包内唯一的 .abp（WristDOT Link），只需设备、注册互联接收、互联发送权限。由本人登录和确认，保持只有目标手环连接。必要时暂关手机蓝牙，保留配对。用 AstroBox 本地安装唯一的 .rpk，核对「腕上DOT通用」0.6.0 / v41，应用标识 org.wristdot.link。已有同标识应用时先停下核对，避免覆盖。
 
-在手环点「接收配置」，在插件点「核对唯一连接的手环」。两边显示的六位编号相同才在手环点「一致」。插件出现输入框，说明双向试连已有回应。此时**不填网址**，两端取消。先断开电脑，恢复手机同步。两分钟内没成功时，可在确认连接后重试一次。仍失败就暂停，卸载本次新装的插件和通用应用，改用 [0.5.13 R2](https://github.com/hanbinglei/WristDOT/releases/download/v0.6.0-preview.1/WristDOT-Workflow-0.5.13-Dot-R2.zip) 的个人编译流程。此时无需 Google 授权。
+在手环点「接收配置」，在插件点「核对唯一连接的手环」。两边显示的六位编号相同才在手环点「一致」。插件出现输入框，说明双向试连已有回应。此时**不填网址**，两端取消。先断开电脑，恢复手机同步。两分钟内没成功时，可在确认连接后重试一次。仍失败就暂停，卸载本次新装的插件和通用应用，改用 [0.5.13 R2](https://github.com/hanbinglei/WristDOT/releases/download/v0.6.0-preview.1-prompt/WristDOT-Workflow-0.5.13-Dot-R2-Prompt.zip) 的个人编译流程。此时无需 Google 授权。
 
 ## 3　只部署收发服务
 

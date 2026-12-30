@@ -2,7 +2,7 @@
 
 在小米手环 9 Pro 上用九键写一个问题，确认后发给自己的 DOT，再抬腕读回信。消息通过自己部署的 Google Apps Script 和 Gmail 往返。手机负责联网，配置完成后电脑可以关机。
 
-**[通用版 ZIP · 0.6.0 预览](https://github.com/hanbinglei/WristDOT/releases/download/v0.6.0-preview.1/WristDOT-0.6.0-preview.1.zip)**　·　[个人编译版 ZIP · 0.5.13 R2](https://github.com/hanbinglei/WristDOT/releases/download/v0.6.0-preview.1/WristDOT-Workflow-0.5.13-Dot-R2.zip)　·　[版本与校验](https://github.com/hanbinglei/WristDOT/releases/tag/v0.6.0-preview.1)
+**[通用版 ZIP · 0.6.0 预览](https://github.com/hanbinglei/WristDOT/releases/download/v0.6.0-preview.1-prompt/WristDOT-0.6.0-preview.1-Prompt.zip)**　·　[个人编译版 ZIP · 0.5.13 R2](https://github.com/hanbinglei/WristDOT/releases/download/v0.6.0-preview.1-prompt/WristDOT-Workflow-0.5.13-Dot-R2-Prompt.zip)　·　[版本与校验](https://github.com/hanbinglei/WristDOT/releases/tag/v0.6.0-preview.1-prompt)
 
 <p align="center">
   <img src="docs/home.png" width="28%" alt="腕上DOT 首页，可选的 DOT 来信入口已开启">
@@ -14,7 +14,7 @@
 
 ## 开始使用
 
-把上方任选一个原始 ZIP 拖给自己的 Dot，附上这句话。对话里就能看进度，首次登录、账号授权、核对地址和设备确认由本人完成。
+把上方任选一个原始 ZIP 拖给自己的 Dot，复制包内 [PROMPT.txt](workflow/PROMPT.txt) 的全文，或直接发下面这句话。对话里就能看进度，首次登录、账号授权、核对地址和设备确认由本人完成。
 
 > 请先读包内 README.md，帮我配置腕上DOT。请在对话里画出进度，逐步讲解用途、风险和撤销方式，能代办的请代办，需要我操作时只说下一件事。
 
@@ -51,7 +51,7 @@ npm ci --ignore-scripts --no-audit --no-fund
 npm test
 ```
 
-只生成配置包可执行 `npm run package`。输出为 `dist/WristDOT-Workflow-0.5.13-Dot-R2.zip` 和 SHA-256 校验文件。正式配置请解压到新的私人目录，避免将个人输出混入源码。
+只生成配置包可执行 `npm run package`。输出为 `dist/WristDOT-Workflow-0.5.13-Dot-R2-Prompt.zip` 和 SHA-256 校验文件。正式配置请解压到新的私人目录，避免将个人输出混入源码。
 
 | 目录 | 内容 |
 | --- | --- |
