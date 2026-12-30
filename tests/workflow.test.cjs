@@ -45,7 +45,7 @@ test('Workflow 解包后逐文件摘要校验，客户端只有占位符，未�
  const sums=JSON.parse(read('CHECKSUMS.json'))
  assert.deepEqual(z.getEntries().map(e=>e.entryName).sort(),['CHECKSUMS.json',...Object.keys(sums)].sort())
  for(const [name,sum] of Object.entries(sums)){
-   assert.match(name,/^(?:template\/|private\/|google\/|engine\/|START\.html|START_HERE\.md|WORKFLOW\.md|RECOVERY\.md|SOURCES\.md|wrist\.cjs|rehearsal\.cjs|Start-Windows\.cmd)/)
+   assert.match(name,/^(?:template\/|private\/|google\/|engine\/|README\.md|START\.html|START_HERE\.md|WORKFLOW\.md|RECOVERY\.md|SOURCES\.md|wrist\.cjs|rehearsal\.cjs|Start-Windows\.cmd)/)
    assert.doesNotMatch(name,/\.rpk|\.env|\.key|\.pem|\.log|node_modules|[.][.]/i)
    assert.equal(digest(z.readFile(name)),sum)
    assert.doesNotMatch(read(name),/https:\/\/script\.google\.com\/macros\/s\/[a-z0-9_-]{25,}|[\w.+-]+@[\w.-]+\.[a-z]{2,}|-----BEGIN .*PRIVATE KEY/i)
@@ -67,6 +67,21 @@ function freshAccount(value){
  a.db.WD=value
  return a
 }
+test('R2 根入口包含七步交接、可用的本地链接和备用路径',()=>{
+ const guide=read('README.md')
+ assert.deepEqual([...guide.matchAll(/^### (\d+) · .+?\/  ([A-E]\d?)$/gm)].map(m=>m[1]+m[2]),
+   ['1A','2B','3C','4D','5E1','6E2','7E3'])
+ for(const step of ['A','B','C','D','E1','E2','E3'])assert.ok(read('RECOVERY.md').includes('| '+step+' '))
+ for(const name of ['README.md','WORKFLOW.md','START_HERE.md','RECOVERY.md','SOURCES.md','START.html']){
+   const prose=read(name).split('<script>')[0]
+   for(const [,ref] of prose.matchAll(/(?:\]\(|href=")([^)"\s]+)/g)){
+     if(!ref.startsWith('https://'))assert.ok(z.getEntry(ref),name+' -> '+ref)
+   }
+ }
+ for(const term of ['云端电脑','整箱只读','本人确认','撤销','未验证真实往返','专属 RPK'])assert.ok(guide.includes(term))
+ for(const f of ['WORKFLOW.md','START_HERE.md','START.html'])assert.ok(read(f).includes('README.md'))
+ assert.ok(!z.getEntries().some(e=>/\.(exe|rpk)$/i.test(e.entryName)))
+})
 test('Workflow 单项配置支持全角空格，移除暂存值，激活不发信且不允许改绑',()=>{
  const a=freshAccount(' '+owner+'　'+target.toUpperCase()+' ')
  a.editor.activateMyBand()
@@ -87,7 +102,7 @@ test('Workflow 未核实的邮箱、颠倒或多余字段不能激活，出错�
  }
 })
 test('Workflow 压缩包入口与工作区一致，向导只要求一项 WD 配置',()=>{
- for(const file of ['Start-Windows.cmd','wrist.cjs','rehearsal.cjs','WORKFLOW.md','START_HERE.md','RECOVERY.md','SOURCES.md'])
+ for(const file of ['README.md','Start-Windows.cmd','wrist.cjs','rehearsal.cjs','WORKFLOW.md','START_HERE.md','RECOVERY.md','SOURCES.md'])
    assert.equal(read(file).replaceAll('\r','').trimEnd(),fs.readFileSync('workflow/'+file,'utf8').replaceAll('\r','').trimEnd())
  assert.ok(read('START.html').includes('<code>WD</code>'))
  assert.ok(read('WORKFLOW.md').includes('Start-Windows.cmd'))

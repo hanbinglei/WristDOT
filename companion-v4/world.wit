@@ -1,0 +1,9 @@
+package wristdot:link;
+world wrist {
+  import astrobox:psys-host-v4/ui;
+  import astrobox:psys-host-v4/register;
+  import astrobox:psys-host-v4/device;
+  import astrobox:psys-host-v4/interconnect;
+  export astrobox:psys-plugin-v4/lifecycle;
+  export astrobox:psys-plugin-v4/event;
+}

@@ -1,0 +1,14 @@
+{
+  "id": "org.wristdot.link",
+  "name": "WristDOT Link",
+  "version": "0.6.0",
+  "description": "只向本人核对的手环同步服务地址，开始前请在腕上DOT通用点接收配置。",
+  "author": "hanbinglei",
+  "website": "https://github.com/hanbinglei/WristDOT",
+  "api_level": 4,
+  "wasi_version": 3,
+  "entry": "link.wasm",
+  "icon": "dot.png",
+  "additional_files": ["NOTICES.txt"],
+  "permissions": ["device", "register_interconnect_recv", "interconnect"]
+}

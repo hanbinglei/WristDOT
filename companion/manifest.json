@@ -1,0 +1,16 @@
+{
+  "id": "org.wristdot.link.web",
+  "name": "WristDOT Link",
+  "version": "0.6.0",
+  "description": "仅向已核对的腕上DOT通用预览版同步个人部署地址",
+  "author": "hanbinglei",
+  "website": "https://github.com/hanbinglei/WristDOT",
+  "runtime": "javascript",
+  "api_level": 5,
+  "wasi_version": 0,
+  "entry": "main.mjs",
+  "icon": "dot.png",
+  "web_entry": "index.html",
+  "additional_files": ["index.html"],
+  "permissions": ["device", "register_interconnect_recv", "interconnect"]
+}

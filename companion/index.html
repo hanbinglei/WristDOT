@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-Hans">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>腕上DOT · 同步</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:calc(24px + var(--astrobox-safe-area-top,0px)) 20px calc(24px + var(--astrobox-safe-area-bottom,0px));background:#10151d;color:#f4f8fd;font:16px/1.58 system-ui,sans-serif}main{max-width:510px;margin:auto}header,footer{font-size:13px;color:#a2b5cb}header{letter-spacing:1px;display:flex;align-items:center;gap:12px}b{background:white;display:inline-flex;width:38px;height:38px;border-radius:50%;align-items:center;justify-content:center;gap:6px}b:before,b:after{content:'';height:5px;width:5px;background:#10151d;border-radius:50%}h1{font-size:28px;margin:22px 0 6px}p{margin:4px 0 16px;color:#bccde0}label{display:block;margin:18px 0 6px}button,select,input{font:inherit;color:inherit;display:block;width:100%;padding:13px;border:1px solid #425269;border-radius:14px;background:#1b2431}button{font-weight:650;background:#95ceff;color:#10151d;border:0;cursor:pointer;margin:12px 0}button:disabled{opacity:.45;cursor:default}#reset{color:#badbff;background:transparent}output{display:block;white-space:pre-line;background:#1a2e44;color:#dcefff;padding:18px;border-radius:14px;margin-top:20px}input:focus,select:focus,button:focus-visible{outline:3px solid #a1deff}footer{border-top:1px solid #394453;padding-top:14px}small{color:#9fe0c3}
+</style>
+<main>
+<header><b></b> WristDOT Link　/　9 PRO</header>
+<h1>连接你的手环</h1>
+<p>在手环「腕上DOT」点「接收配置」，保持亮屏。先核对编号，再传地址。</p>
+<label for="device">1　选择当前连接的设备</label>
+<select id="device" disabled><option>等待 AstroBox</option></select>
+<button id="hello" disabled>显示核对编号</button>
+<output id="state" aria-live="polite">正在连接 AstroBox · 需 API 5</output>
+<section id="panel" hidden>
+<label for="endpoint">2　粘贴本人的 Google 网络应用网址</label>
+<input type="password" placeholder="https://script.google.com/…/exec" autocomplete="off" spellcheck="false" id="endpoint" maxlength="230">
+<small id="tail">请使用以 /exec 结尾的部署网址</small>
+<button id="offer" disabled>将地址发给已核对的手环</button>
+</section>
+<button id="reset" disabled>刷新设备 / 重新开始</button>
+<footer>仅同步部署网址。请在私人设备操作，不要粘贴邮箱或验证码。保存后请断开 AstroBox，恢复运动健康连接。配对在手环上完成。</footer>
+</main>
+<script>
+'use strict'
+// 按 AstroBox v5 的 Web 消息协议进行本地通信。只接受宿主创建的专用端口。
+const $=id=>document.getElementById(id)
+const session=window.__ASTROBOX_WEB_SESSION__,pending=new Map()
+let port,seq=0,id='',stage='boot',timer,addr=''
+const note=s=>$('state').textContent=s
+const envelope=data=>({astroboxWeb:5,session,...data})
+function request(method,data){
+  return new Promise((resolve,reject)=>{
+    const key=crypto.getRandomValues(new Uint32Array(2)).join('-')+':'+(++seq)
+    const alarm=setTimeout(()=>{pending.delete(key);reject()},10000)
+    pending.set(key,{resolve,reject,alarm})
+    port.postMessage(envelope({type:'request',id:key,method,payload:JSON.stringify(data)}))
+  })
+}
+function stop(s){
+  clearTimeout(timer);stage='done';id='';addr=''
+  $('panel').hidden=true;$('endpoint').value='';$('tail').textContent=''
+  $('offer').disabled=true;$('device').disabled=true;$('hello').disabled=true
+  note(s)
+}
+async function refresh(){
+  stop('正在查询连接…');$('reset').disabled=true
+  try{
+    await request('cancel',null)
+    const rows=await request('list',null)
+    const device=$('device')
+    device.replaceChildren(new Option('请选择自己的手环',''))
+    for(const row of rows)device.add(new Option(row.name+' · '+row.addr.slice(-5),row.addr))
+    stage='idle';device.disabled=!rows.length
+    note(rows.length?'请选择手环，再显示编号。':'未找到连接。请检查连接和插件权限。')
+  }catch{note('读取失败，请检查 AstroBox 版本和插件权限。')}
+  $('reset').disabled=false
+}
+$('reset').onclick=refresh
+$('device').onchange=()=>{$('hello').disabled=stage!=='idle'||!$('device').value}
+$('hello').onclick=async()=>{
+  if(stage!=='idle'||!$('device').value)return
+  id=Array.from(crypto.getRandomValues(new Uint8Array(12)),x=>x.toString(16).padStart(2,'0')).join('')
+  const current=id
+  stage='wait';addr=$('device').value
+  $('device').disabled=true;$('hello').disabled=true
+  note('核对编号　'+id.slice(-6).toUpperCase()+'\n只在编号相同的手环上点「一致」。')
+  timer=setTimeout(()=>stop('同步超时。请先检查手环是否已保存，然后再决定是否重试。'),120000)
+  try{await request('hello',{addr,id})}catch{if(current===id&&stage==='wait')stop('未确认连接。检查手环应用、连接和互联权限。')}
+}
+function endpoint(){
+  const value=$('endpoint').value.trim()
+  return /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{30,180}\/exec$/.test(value)?value:''
+}
+$('endpoint').oninput=()=>{
+  const url=endpoint()
+  $('offer').disabled=stage!=='ready'||!url
+  $('tail').textContent=url?'部署末八位　'+url.slice(-13,-5):'请粘贴完整的 /exec 网址，不带参数'
+}
+$('offer').onclick=async()=>{
+  const url=endpoint(),current=id
+  if(!url||stage!=='ready')return
+  stage='sent';$('panel').hidden=true;$('offer').disabled=true;$('endpoint').value=''
+  note('部署末八位　'+url.slice(-13,-5)+'\n与手环相同才点「保存」。正在等待回执。')
+  try{await request('offer',{addr,id,url})}catch{if(current===id&&stage==='sent')stop('发送结果待确认，请在手环核对，勿重复操作。')}
+}
+function message(e){
+  const m=e.data
+  if(m?.astroboxWeb!==5||m.session!==session)return
+  if(m.type==='ready'&&stage==='boot'){stage='loading';clearTimeout(timer);refresh();return}
+  if(m.type==='response'){
+    const q=pending.get(m.id)
+    if(!q)return
+    clearTimeout(q.alarm);pending.delete(m.id)
+    try{if(m.ok===true)q.resolve(JSON.parse(m.payload));else q.reject()}catch{q.reject()}
+  }
+  if(m.type!=='event'||m.topic!=='sync')return
+  let r
+  try{r=JSON.parse(m.payload)}catch{return}
+  if(!id||r?.id!==id)return
+  if(r.status==='ready'&&stage==='wait'){
+    stage='ready';$('panel').hidden=false
+    note('手环已确认编号，请从自己的部署页复制网址。')
+  }else if(r.status==='saved'&&stage==='sent')stop('手环已保存并读回地址。恢复运动健康连接，再进入 DOT 取码。')
+  else if(r.status==='cancel')stop('同步中断。请在手环核对当前配置。')
+}
+if(window.parent!==window&&typeof session==='string'&&session){
+  window.addEventListener('message',e=>{
+    if(port||e.source!==window.parent||e.data?.astroboxWeb!==5||e.data.type!=='connect'||e.ports?.length!==1)return
+    port=e.ports[0];port.onmessage=message;port.start()
+    port.postMessage(envelope({type:'connected'}))
+  })
+  timer=setTimeout(()=>note('未连上宿主。请检查 AstroBox 版本并重开插件。'),12000)
+  window.parent.postMessage(envelope({type:'ready'}),'*')
+}else note('请在支持 API 5 的 AstroBox 中导入并打开 WristDOT Link。')
+</script>
+</html>

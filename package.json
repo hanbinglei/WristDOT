@@ -4,6 +4,8 @@
   "private": true,
   "description": "Self-hosted DOT messaging for Xiaomi Smart Band 9 Pro",
   "scripts": {
+    "build:universal": "node tools/universal.cjs build",
+    "package:universal": "node tools/universal.cjs pack",
     "package": "node tools/package.cjs",
     "test": "node tools/package.cjs && node --test tests/*.test.cjs && node build/workflow/wrist.cjs simulate"
   },
