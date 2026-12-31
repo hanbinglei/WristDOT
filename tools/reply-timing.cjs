@@ -32,10 +32,11 @@ function run(ready,latency=2000,after=null){
  if(after===null)app.choose(1)
  else{
    app.choose(0);app.key(4);app.key(2);app.choose(view.options.indexOf('进度'))
-   app.act('done');app.act('right')
+   app.act('done')
    const pair=[...queue].find(([,at])=>at===0)
    assert.ok(pair);queue.delete(pair[0]);clock=0;pair[0]()
    assert.equal(view.right,'确认发送');app.act('right');assert.equal(submits,1)
+   assert.equal(view.title,'等回信');app.act('back')
    clock=after
  }
  assert.ok(view.waitCard);app.act('watch')

@@ -73,15 +73,14 @@ module.exports=function rehearse(read,inputs){
   const start=now
   assert.equal(JSON.parse(Object.values(db)[0]).expires,start+86400000)
   p.ask();p.group(3);p.group(1);p.choose([p.v.pick0,p.v.pick1,p.v.pick2].indexOf('进度'));p.done()
-  assert.equal(p.v.body,'进度');assert.equal(p.v.right,'检查草稿');p.right()
+  assert.equal(p.v.body,'进度');assert.equal(p.v.right,'');assert.equal(deliveries,0)
   now+=800
   for(const [f,ms] of timers)if(ms<=800){timers.delete(f);f()}
   assert.equal(p.v.right,'确认发送');assert.equal(deliveries,0)
-  p.right();assert.equal(p.v.title,'等待回复');assert.equal(deliveries,1)
+  p.right();assert.equal(p.v.title,'等回信');assert.equal(deliveries,1)
   const subject=mail[0].payload.headers.find(h=>h.name==='Subject').value
   msg('m2','INBOX',{From:dot,To:owner,Subject:'Re: '+subject,'In-Reply-To':'<question@'+'example.invalid>',
     'Message-ID':'<reply@'+'dotmail.com>','Authentication-Results':'mx.google.com; dmarc=pass header.from=dotmail.com'},'模拟回信')
-  p.watchReply()
   assert.equal(p.v.right,'立即刷新')
   const first=[...timers].find(([,ms])=>ms===25000)
   assert.ok(first);timers.delete(first[0]);now+=25000;first[0]()

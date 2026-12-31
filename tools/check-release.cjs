@@ -16,7 +16,7 @@ function scan(b){
   }
   return z
 }
-for(const f of [prefix+'-EN-ZH.zip','WristDOT-Workflow-0.5.13-Dot-R2-EN-ZH.zip']){
+for(const f of [prefix+'-EN-ZH.zip',require('node:path').basename(require('./package.cjs').file)]){
   const b=read(f)
   assert.equal(read(f+'.sha256').toString().trim(),hash(b)+'  '+f)
   const z=scan(b)

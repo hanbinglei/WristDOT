@@ -4,7 +4,7 @@
 
 在小米手环 9 Pro 上用九键写一个问题，确认后发给自己的 DOT，再抬腕读回信。消息通过自己部署的 Google Apps Script 和 Gmail 往返。手机负责联网，配置完成后电脑可以关机。
 
-**[通用版 ZIP · 0.6.0 预览](https://github.com/hanbinglei/WristDOT/releases/download/v0.6.0-preview.1-en/WristDOT-0.6.0-preview.1-EN-ZH.zip)**　·　[个人编译版 ZIP · 0.5.13 R2](https://github.com/hanbinglei/WristDOT/releases/download/v0.6.0-preview.1-en/WristDOT-Workflow-0.5.13-Dot-R2-EN-ZH.zip)　·　[版本与校验](https://github.com/hanbinglei/WristDOT/releases/tag/v0.6.0-preview.1-en)
+**[通用版 ZIP · 0.6.1 预览](https://github.com/hanbinglei/WristDOT/releases/download/v0.6.1-preview.1/WristDOT-0.6.1-preview.1-EN-ZH.zip)**　·　[个人编译版 ZIP · 0.5.14 R2](https://github.com/hanbinglei/WristDOT/releases/download/v0.6.1-preview.1/WristDOT-Workflow-0.5.14-Dot-R2-EN-ZH.zip)　·　[版本与校验](https://github.com/hanbinglei/WristDOT/releases/tag/v0.6.1-preview.1)
 
 <p align="center">
   <img src="docs/home.png" width="28%" alt="腕上DOT 首页，可选的 DOT 来信入口已开启">
@@ -12,7 +12,9 @@
   <img src="docs/reply.png" width="28%" alt="分屏阅读模拟回信">
 </p>
 
-<p align="center">离线演示画面 · 小米手环 9 Pro · 336 × 480</p>
+**通用预览版 0.6.1 / v42 与个人编译版 0.5.14 / v41** 已配对时直达首页，连接中可以输入。点「核对」交给个人服务检查，确认发送后约 25 秒自动查回信。熄屏暂停新查询，页面存活时保留输入最多 5 分钟。重新打开可点「查回信」。详见 [日常流程与统一验收清单](docs/DAILY.md)。
+
+<p align="center">早期版本离线演示 · 小米手环 9 Pro · 336 × 480</p>
 
 ## 开始使用
 
@@ -23,7 +25,9 @@
 | 选哪个包 | 安装与配置 | 验证范围 |
 | --- | --- | --- |
 | [通用版](universal/README.md) | 每人安装同一个 RPK，用包内的 AstroBox Link 插件把本人服务地址同步到手环。佩戴者免编译。 | 9 Pro 预览，面向 AstroBox API 4。已做编译和离线测试，首次使用先试连，真机互联待验证。 |
-| [个人编译版 R2](workflow/README.md) | Dot 协助在本机试编译、生成个人 RPK。需要 Node.js 和 npm。保留手动操作指引。 | 沿用 0.5.13 客户端，适合插件不可用时。已有用户可继续使用原版。 |
+| [个人编译版 R2](workflow/README.md) | Dot 协助在本机试编译、生成个人 RPK。需要 Node.js 和 npm。保留手动操作指引。 | 使用 0.5.14 客户端，适合插件不可用时。已有用户可继续使用原版。 |
+
+预览版使用临时签名，升级时可能需要重新安装和配对。卸载前请先锁定旧会话。
 
 两条路线都要求拥有专属邮箱的个人 DOT，ChatGPT 登录邮箱与 Gmail 或 Google Workspace 主地址一致，有权限创建匿名网络应用。每人独立部署、独立授权。Dot 如果只能读附件，会改为逐步指导。无法打开 ZIP 时，在本地解压，把 README.md 交给它。GitHub 自动生成的 Source code 供开发使用。
 
@@ -32,8 +36,8 @@
 | 想做什么 | 操作 |
 | --- | --- |
 | 用中文提问 | 点「问 DOT」。按 5、3 选「进度」。支持简拼、全拼和混拼，横滑换候选，上划选词。也能输入英文和数字。 |
-| 发出消息 | 点「完成」后检查草稿，核对内容再点「确认发送」。回执中断时查原消息，避免重复投递。 |
-| 等待回信 | 点「等回信 3 分钟」。从提交起约 25 秒开始查询，离开等待页后停止。点「立即刷新」可先查一次。 |
+| 发出消息 | 点「核对」让个人服务检查草稿，确认内容后点一次「确认发送」。回执中断时查原消息，避免重复投递。 |
+| 等待回信 | 提交后约 25 秒开始自动查询，前台最多等 3 分钟。熄屏暂停，离开等待页后停止。点「立即刷新」可先查一次。 |
 | 读长回复 | 在「收件箱」打开原消息，上下滑动翻页。可选的「DOT 来信」还能查看指定 DOT 主动发来的提醒。 |
 | 配对一次用一天 | 在私人编辑器首次激活时选 `activateMyBand24h`。短时模式用 `activateMyBand`，有效期 30 分钟。只运行其中一个。 |
 
@@ -53,7 +57,7 @@ npm ci --ignore-scripts --no-audit --no-fund
 npm test
 ```
 
-只生成配置包可执行 `npm run package`。输出为 `dist/WristDOT-Workflow-0.5.13-Dot-R2-EN-ZH.zip` 和 SHA-256 校验文件。正式配置请解压到新的私人目录，避免将个人输出混入源码。
+只生成配置包可执行 `npm run package`。输出为 `dist/WristDOT-Workflow-0.5.14-Dot-R2-EN-ZH.zip` 和 SHA-256 校验文件。正式配置请解压到新的私人目录，避免将个人输出混入源码。
 
 | 目录 | 内容 |
 | --- | --- |

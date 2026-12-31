@@ -70,7 +70,7 @@ test('打包的插件页面 → 脚本 → 通用手环页 → 匹配回执 → 
  x.p.right();assert.match(state.textContent,/已保存/)
  assert.equal(JSON.parse(x.db['wd.link.v1']).url,url)
  assert.equal(x.requests.length,0)
- x.p.onDestroy();x.p.onInit();x.p.right()
+ x.p.onDestroy();x.p.onInit()
  assert.equal(x.p.v.options[0],'获取配对码')
  x.p.choose(0)
  assert.equal(x.requests.length,1);assert.equal(x.requests[0].url,url)
@@ -114,6 +114,8 @@ test('重设前保留原配置，确认后清空本地会话且不外发',()=>{
  x.offer();x.p.right();x.p.onDestroy();x.p.onInit()
  assert.equal(x.link.onmessage,null)
  const k='wd.session.'+id
+ assert.equal(x.p.v.left,'服务');x.p.left()
+ assert.equal(x.p.v.left,'重设')
  x.db[k]='synthetic';x.p.left();x.p.left();assert.equal(x.db[k],'synthetic')
  x.p.left();x.p.right();assert.equal(x.db[k],'');assert.equal(x.db['wd.link.v1'],'')
  assert.equal(x.requests.length,0)

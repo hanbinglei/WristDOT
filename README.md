@@ -4,7 +4,7 @@
 
 Ask your personal Dot a question from a Xiaomi Smart Band 9 Pro and read the reply on your wrist. Write a short message, check the draft and tap once to send. Your phone provides the network connection. After setup, you can turn off your computer.
 
-**[Download the universal ZIP](https://github.com/hanbinglei/WristDOT/releases/download/v0.6.0-preview.1-en/WristDOT-0.6.0-preview.1-EN-ZH.zip)** · [English setup guide](workflow/README.en.md) · [Copy the prompt for Dot](workflow/PROMPT.en.txt) · [Releases and checksums](https://github.com/hanbinglei/WristDOT/releases/tag/v0.6.0-preview.1-en)
+**[Download the universal ZIP](https://github.com/hanbinglei/WristDOT/releases/download/v0.6.1-preview.1/WristDOT-0.6.1-preview.1-EN-ZH.zip)** · [English setup guide](workflow/README.en.md) · [Copy the prompt for Dot](workflow/PROMPT.en.txt) · [Releases and checksums](https://github.com/hanbinglei/WristDOT/releases/tag/v0.6.1-preview.1)
 
 <p align="center">
   <img src="docs/home.png" width="28%" alt="WristDOT home screen with optional incoming mail enabled">
@@ -12,7 +12,9 @@ Ask your personal Dot a question from a Xiaomi Smart Band 9 Pro and read the rep
   <img src="docs/reply.png" width="28%" alt="A simulated reply on the band">
 </p>
 
-<p align="center">Offline demo · Xiaomi Smart Band 9 Pro · 336 × 480</p>
+**Universal 0.6.1 · v42** and **personal build 0.5.14 · v41** open directly to the paired home screen. Start typing during connection checks. Tap 核对 to verify the draft with your script, then 确认发送 to send. Reply checks begin automatically after about 25 seconds and pause during sleep. A live page keeps drafts in memory for up to five minutes. Reopen and tap 查回信 to check the last sent request. See [offline checks and device checklist](docs/DAILY.md).
+
+<p align="center">Earlier UI demo · Xiaomi Smart Band 9 Pro · 336 × 480</p>
 
 **Preview status** — The universal app and AstroBox plugin have been built and tested offline. Bluetooth setup and live email delivery with this preview still need testing on a physical band. The band, plugin and local setup tools display Chinese. The [English guide](workflow/README.en.md) translates the controls you need. The keyboard supports Chinese Pinyin, English letters and numbers.
 
@@ -26,10 +28,10 @@ Ask your personal Dot a question from a Xiaomi Smart Band 9 Pro and read the rep
 
 | Download | How the band gets your service address | Choose this if… |
 | --- | --- | --- |
-| [Universal preview · 0.6.0](https://github.com/hanbinglei/WristDOT/releases/download/v0.6.0-preview.1-en/WristDOT-0.6.0-preview.1-EN-ZH.zip) | Everyone installs the same RPK. WristDOT Link transfers your own deployment URL through AstroBox. | You can use an API Level 4 plugin. Try the connection before granting Gmail access. |
-| [Personal build · 0.5.13 R2](https://github.com/hanbinglei/WristDOT/releases/download/v0.6.0-preview.1-en/WristDOT-Workflow-0.5.13-Dot-R2-EN-ZH.zip) | A local build embeds your URL in a private RPK. Keep that file on your own devices. | The plugin is unavailable and you have a computer with Node.js 20+ and npm. |
+| [Universal preview · 0.6.1](https://github.com/hanbinglei/WristDOT/releases/download/v0.6.1-preview.1/WristDOT-0.6.1-preview.1-EN-ZH.zip) | Everyone installs the same RPK. WristDOT Link transfers your own deployment URL through AstroBox. | You can use an API Level 4 plugin. Try the connection before granting Gmail access. |
+| [Personal build · 0.5.14 R2](https://github.com/hanbinglei/WristDOT/releases/download/v0.6.1-preview.1/WristDOT-Workflow-0.5.14-Dot-R2-EN-ZH.zip) | A local build embeds your URL in a private RPK. Keep that file on your own devices. | The plugin is unavailable and you have a computer with Node.js 20+ and npm. |
 
-Both packages include English and Simplified Chinese instructions and prompts. Existing users can keep their installed app. The two apps use separate identifiers and do not share pairing data.
+Both packages include English and Simplified Chinese instructions and prompts. Existing users can keep their installed app. A new preview signature may require a fresh install and pairing. Lock the old session before uninstalling. The two apps use separate identifiers and do not share pairing data.
 
 ## How messages travel
 
@@ -37,11 +39,11 @@ Both packages include English and Simplified Chinese instructions and prompts. E
 
 Your Dot replies by email. WristDOT checks for a reply in the original thread. Delivery time varies. The first automatic check starts about 25 seconds after submission when the waiting screen is open.
 
-| On the band | What to do |
+| On the band · 0.6.1 download | What to do |
 | --- | --- |
 | 问 DOT · Ask Dot | Type your question. For Chinese, use full Pinyin, initials or a mix. Swipe sideways for more candidates and up to select. |
-| 完成 → 检查草稿 → 确认发送 | Finish typing, review your draft and confirm once. If the connection drops, check the original message before sending anything else. |
-| 等回信 3 分钟 · Wait for a reply | Keep this screen open for up to three minutes. Tap 立即刷新 to check now. Leaving the screen stops polling. |
+| 核对 → 确认发送 | Send the draft to your own script for verification, review it and confirm once. If the connection drops, check the original message before sending anything else. |
+| 等回信 · Wait for a reply | After sending, WristDOT checks automatically for up to three minutes. Tap 立即刷新 to check now. Leaving the screen stops polling. |
 | 收件箱 · Inbox | Open a request and swipe up or down to read longer replies. Optional DOT 来信 also shows other messages from your designated Dot. |
 
 ## Before granting access

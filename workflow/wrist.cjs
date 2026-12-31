@@ -55,7 +55,7 @@ function verify(bytes,url){
   const z=new Zip(bytes)
   for(const f of ['manifest.json','manifest-watch.json']){
     const m=JSON.parse(z.readAsText(f))
-    check(m.package==='org.wristdot.band'&&m.name==='腕上DOT'&&m.versionCode===40&&m.versionName==='0.5.13'&&
+    check(m.package==='org.wristdot.band'&&m.name==='腕上DOT'&&m.versionCode===41&&m.versionName==='0.5.14'&&
       m.config.designWidth===336&&m.router.entry==='pages/index'&&m.features.map(x=>x.name).sort().join(',')==='system.fetch,system.storage','包名、版本或设备能力不匹配')
   }
   for(const part of ['META-INF/CERT','app.jsc','common/dot.png','pages/index/index.template.bin','pages/index/index.style.bin'])
@@ -102,7 +102,7 @@ function compile(real){
   const output=path.join(root,'private-output')
   fs.mkdirSync(output,{recursive:true,mode:0o700})
   check(!fs.lstatSync(output).isSymbolicLink(),'请使用独立的本地输出目录')
-  const name='WristDOT-0.5.13-'+digest(bytes).slice(0,12)+'.rpk'
+  const name='WristDOT-0.5.14-'+digest(bytes).slice(0,12)+'.rpk'
   fs.writeFileSync(path.join(output,name),bytes,{flag:'wx',mode:0o600})
   const saved=fs.readFileSync(path.join(output,name))
   check(saved.equals(bytes),'写入后校验失败，请勿安装')

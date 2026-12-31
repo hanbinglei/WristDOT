@@ -2,20 +2,22 @@
 'use strict'
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),cp=require('node:child_process')
 const crypto=require('node:crypto'),Zip=require('adm-zip'),assert=require('node:assert/strict')
-const version='0.6.0-preview.1',pkg='org.wristdot.link'
+const version='0.6.1-preview.1',pkg='org.wristdot.link'
 const read=f=>fs.readFileSync(f,'utf8').replace(/\r/g,'')
 const sha=b=>crypto.createHash('sha256').update(b).digest('hex')
 function source(){
   const data=JSON.parse(read('client/manifest.json'))
-  Object.assign(data,{package:pkg,versionCode:41,versionName:'0.6.0',name:'腕上DOT通用'})
+  Object.assign(data,{package:pkg,versionCode:42,versionName:'0.6.1',name:'腕上DOT通用'})
   data.features.push({name:'system.interconnect'})
   let ux=read('client/index.ux')
   const start=ux.indexOf('    const endpoint="__WD_ENDPOINT__"'),end=ux.indexOf('    app=createClient',start)
   assert.ok(start>0&&end>start)
   ux=ux.slice(0,start)+
-    "    app=linkSetup(storage,()=>interconnect.instance(),v=>{this.v=v},(url,slot)=>this.openDot(url,slot),()=>Date.now(),(fn,ms)=>setTimeout(fn,ms),id=>clearTimeout(id))\n"+
+    "    this.setupLink(false)\n  },\n  setupLink(manage){\n    if(app)app.close()\n    app=null\n    const setup=linkSetup(storage,()=>interconnect.instance(),v=>{this.v=v},(url,slot)=>this.openDot(url,slot),()=>Date.now(),(fn,ms)=>setTimeout(fn,ms),id=>clearTimeout(id),manage)\n    if(!app)app=setup\n"+
     "  },\n  openDot(endpoint,slot){\n    const session=sessionStore(storage,slot,()=>Date.now(),(fn,ms)=>setTimeout(fn,ms),id=>clearTimeout(id))\n"+ux.slice(end)
   ux=ux.replace('<script>',"<script>\nimport interconnect from '@system.interconnect'\nimport linkSetup from '../../link.js'")
+  ux=ux.replace('id=>clearTimeout(id),session)', 'id=>clearTimeout(id),session,()=>this.setupLink(true))')
+  assert.ok(ux.includes('()=>this.setupLink(true)'))
   assert.ok(!ux.includes('__WD_')&&ux.includes('linkSetup('))
   const files={'manifest.json':JSON.stringify(data,null,2),'pages/index/index.ux':ux,
     'logic.js':require('./ime.cjs').logic(),'link.js':read('universal/link.js'),'common/dot.png':fs.readFileSync('client/common/dot.png')}
@@ -65,7 +67,7 @@ function verify(bytes){
   const z=new Zip(bytes)
   for(const f of ['manifest.json','manifest-watch.json']){
     const m=JSON.parse(z.readAsText(f))
-    assert.equal(m.package,pkg);assert.equal(m.versionCode,41)
+    assert.equal(m.package,pkg);assert.equal(m.versionCode,42);assert.equal(m.versionName,'0.6.1')
     assert.deepEqual(m.features.map(o=>o.name).sort(),['system.fetch','system.interconnect','system.storage'])
   }
   assert.ok(z.readFile('META-INF/CERT')?.length)

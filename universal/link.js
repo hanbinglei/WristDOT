@@ -1,6 +1,7 @@
 // 只在本人打开的同步窗口中接收配置。互联消息从不携带邮箱、邮件或会话。
-export default function linkSetup(storage,connect,render,enter,now,schedule,clear){
+export default function linkSetup(storage,connect,render,enter,now,schedule,clear,manage){
   const key='wd.link.v1'
+  let hidden=false,deferred=false
   let mode='',saved=null,channel=null,id='',pending='',end=0,timer=null,closed=false,revision=0
   const validId=x=>typeof x==='string'&&/^[a-f0-9]{24}$/.test(x)
   const validUrl=x=>typeof x==='string'&&/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{30,180}\/exec$/.test(x)
@@ -41,9 +42,17 @@ export default function linkSetup(storage,connect,render,enter,now,schedule,clea
           stop();show('corrupt','本机配置异常','清除前请在电脑\n锁定旧配对','','清除配置');return
         }
         saved=v
+        if(!manage){
+          if(hidden){stop();deferred=true;return}
+          open();return
+        }
       }
       home()
     }})}catch(e){fail()}
+  }
+  function open(){
+    closed=true;stop()
+    enter(saved.url,saved.slot)
   }
   function send(type){
     if(!channel||!id)return
@@ -119,11 +128,12 @@ export default function linkSetup(storage,connect,render,enter,now,schedule,clea
       if(mode==='known'&&a==='left'||mode==='corrupt'&&a==='left'){
         show('reset','清除本机配置？','先锁定旧配对\n线上服务仍保留','取消','确认清除');return true
       }
-      if(mode==='reset'){load();return true}
+      if(mode==='reset'){manage=true;load();return true}
+      if(mode==='known'&&a==='back'&&manage){open();return true}
       return false
     }
     if(a!=='right')return true
-    if(mode==='known'){const s=saved;closed=true;stop();enter(s.url,s.slot)}
+    if(mode==='known')open()
     else if(mode==='new')listen()
     else if(mode==='check'){show('await','已核对','请在插件中\n发送个人服务地址','取消');send('wd.ready')}
     else if(mode==='offer')write({url:pending,slot:id})
@@ -133,6 +143,6 @@ export default function linkSetup(storage,connect,render,enter,now,schedule,clea
     return true
   }
   load()
-  return {act:act,refresh:expire,hide:()=>{if(channel&&mode!=='writing')cancel('同步已暂停')},
+  return {act:act,refresh:()=>{hidden=false;if(deferred&&!closed){deferred=false;open()}else expire()},hide:()=>{hidden=true;if(channel&&mode!=='writing')cancel('同步已暂停')},
     close:()=>{closed=true;revision++;stop()}}
 }

@@ -1,4 +1,4 @@
-// 缓存短期取码票据或会话及一条待核对的随机编号。配对码、消息和 Google 令牌均不写入设备存储。
+// 缓存短期取码票据或会话及一条待核对或最近发出的随机编号。配对码、消息和 Google 令牌均不写入设备存储。
 // 每次构建传入独立 slot，避免切换主机或账号后复用旧授权。
 export default function sessionStore(storage,slot,now,schedule,clear){
   const key='wd.session.'+slot
@@ -56,10 +56,11 @@ export default function sessionStore(storage,slot,now,schedule,clear){
   function drop(){write('')}
   function valid(v){
     if(v&&v.ticket!==undefined)return typeof v.ticket==='string'&&/^[a-f0-9]{64}$/.test(v.ticket)&&
-      v.token===undefined&&v.pending===undefined&&v.target==='DOT'&&typeof v.expires==='number'&&
+      v.token===undefined&&v.pending===undefined&&v.recent===undefined&&v.target==='DOT'&&typeof v.expires==='number'&&
       v.expires>now()&&v.expires-now()<=180000
     return v&&typeof v.token==='string'&&/^[a-f0-9]{64}$/.test(v.token)&&
       (v.pending===undefined||typeof v.pending==='string'&&/^[a-f0-9]{24}$/.test(v.pending))&&
+      (v.recent===undefined||v.pending===undefined&&typeof v.recent==='string'&&/^[a-f0-9]{24}$/.test(v.recent))&&
       (v.serverExpires===undefined||typeof v.serverExpires==='number'&&v.serverExpires>v.expires&&v.serverExpires-v.expires<=60000)&&
       typeof v.expires==='number'&&v.expires>now()&&v.expires-now()<=86400000&&v.target==='DOT'
   }
@@ -67,6 +68,7 @@ export default function sessionStore(storage,slot,now,schedule,clear){
     if(!valid(value)){drop();if(done)done(false);return}
     const record=value.ticket?{ticket:value.ticket,expires:value.expires,target:'DOT'}:{token:value.token,expires:value.expires,target:'DOT'}
     if(value.pending)record.pending=value.pending
+    if(value.recent)record.recent=value.recent
     if(value.token&&value.serverExpires)record.serverExpires=value.serverExpires
     write(JSON.stringify(record),done)
   }

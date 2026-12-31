@@ -1,7 +1,10 @@
 // 仅通过已固定的目标服务操作。预览器与演示包传入独立的离线适配器。
-export default function createClient(render,request,origin,now,schedule,clear,session){
+export default function createClient(render,request,origin,now,schedule,clear,session,manage){
   const demo=!origin,google=!demo&&!!request.google
   // 短暂隐藏时仅在当前页面内存中保留输入与阅读位置，销毁页面时清除。
+  const holdMs=300000
+  let monitor=null,hidden=false,lastSent=null,resumeRequest=null,saveInterruptedAt=0
+  let connecting=false,connectionId=0,connectionTimer=null,afterConnect=null
   let pausedUntil=0,cardView=null,wakeUntil=0
   let bookmark=null,returnKeys=null,checkingDraft=false
   let ticket=null,shortPin=false,nextPinAt=0
@@ -27,21 +30,22 @@ export default function createClient(render,request,origin,now,schedule,clear,se
   const labels={draft:'待确认',pending:'已接收',sent:'等待回复',answered:'DOT 回信',manual:'请核对邮箱',unknown:'发送待核对',failed:'发送失败',cancelled:'已取消'}
   /*IME*/
   let drag=null,blockUntil=0,ribbonCount=0,expanded=false
-  function stop(){serial++;if(timer!==null)clear(timer);timer=null}
+  function stop(){resumeRequest=null;serial++;if(timer!==null)clear(timer);timer=null}
   function view(name,title,line,body,options,left,right){
     if(google&&bearer&&now()>=expires)return home()
-    stop();keyboard=null;page=name;repeatRead=null
+    stop();keyboard=null;page=name;repeatRead=null;afterConnect=null
+    if(name!=='watch')monitor=null
     items=options||[]
     actions=[left,right]
     const waitCard=name==='detail'&&canWatch()
     const turn=(name==='letter'||name==='detail')&&(right==='下一页'||right==='下一段')
     const article=turn||name==='letter'||name==='detail'&&job&&job.state==='answered'&&(parts.length>1||body.length>12)
     const segment=turn&&job.segments>1?(job.segment+1)+'/'+job.segments+'段 ':''
-    cardView={recent:bookmark?(bookmark.version?'继续读':'查回信'):'看进度',waitCard:waitCard,title:title,line:line,body:body,options:items,left:left,right:right,menu:!!items.length,
+    cardView={recent:bookmark&&bookmark.version?'继续读':bookmark||lastSent?'查回信':'看进度',waitCard:waitCard,title:title,line:line,body:body,options:items,left:left,right:right,menu:!!items.length,
       turn:turn,lastArticle:!!article&&!turn,pageCount:turn?segment+(part+1)+'/'+parts.length+'页 ›':'',
       optionStyle:name==='start'&&google?'getPin':'option',rightStyle:name==='start'&&google?'fallback':'right',
-      primary:name==='home',lettersEntry:name==='home'&&lettersAllowed,otherMenu:!!items.length&&name!=='home',article:!!article,card:!items.length&&!waitCard&&!article,typing:false,keys:[],badge:demo?'离线演示':'个人 DOT'}
-    render(cardView)
+      primary:name==='home',progressStyle:lettersAllowed?'shortcut':'mailDoor',lettersEntry:name==='home'&&lettersAllowed,otherMenu:!!items.length&&name!=='home',article:!!article,card:!items.length&&!waitCard&&!article,typing:false,keys:[],badge:demo?'离线演示':'个人 DOT'}
+    if(!hidden)render(cardView)
   }
   function logout(){
     const old=bearer
@@ -54,7 +58,7 @@ export default function createClient(render,request,origin,now,schedule,clear,se
     try{request({url:origin+'/wrist/logout',header:{Authorization:'Bearer '+old},method:'POST',data:'{"logout":true}',
       success:r=>{if(tag===serial){if(r.code===401||r.code===200&&r.data&&r.data.locked)home();else fail()}},fail:fail})}catch(e){fail()}
   }
-  function forget(){disarm();recentSends=[];lettersAllowed=false;serverExpires=0;ticket=null;shortPin=false;bookmark=null;returnKeys=null;pending='';verified=false;pairOnly=false;bearer='';expires=0;if(session)session.drop()}
+  function forget(){disconnect();disarm();lastSent=null;recentSends=[];lettersAllowed=false;serverExpires=0;ticket=null;shortPin=false;bookmark=null;returnKeys=null;pending='';verified=false;pairOnly=false;bearer='';expires=0;if(session)session.drop()}
   function home(){
     pausedUntil=0;returnKeys=null;checkingDraft=false
     draft='';parent='';parentVersion='';changedId='';job=null;position=0;pin='';reminder='';original='';parts=[]
@@ -62,14 +66,23 @@ export default function createClient(render,request,origin,now,schedule,clear,se
       if(bearer)forget()
       if(google){
         if(ticket&&ticket.expires<=now())forget()
-        return view('start','腕上DOT',ticket?'配对码在 Gmail 中':'尚未配对','',[ticket?'继续输入 4 位码':'获取配对码'],ticket?'再取码':'','电脑配对码')
+        return view('start','腕上DOT',ticket?'配对码在 Gmail 中':'尚未配对','',[ticket?'继续输入 4 位码':'获取配对码'],ticket?'再取码':manage?'服务':'','电脑配对码')
       }
       return view('start','腕上DOT',demo?'离线演示':'尚未配对',demo?'用示例消息\n体验收发流程':'在电脑上获取\n一次性配对码',[], '',demo?'进入演示':'输入配对码')
     }
-    if(google&&!verified)return view('retry','连接中断','配对待验证','恢复联网后\n点「重试连接」',[],'退出','重试连接')
     if(pairOnly)return view('paired','配对成功','连接测试','重开应用可检查\n配对是否保留',[],'退出','验证连接')
     if(google&&pending)return recovery()
-    view('home','腕上DOT',demo?'离线演示':'已配对','',['问 DOT','看进度','稍后提醒'],'退出','收件箱')
+    const line=demo?'离线演示':verified||!google?'已配对':connecting?'连接中 · 可以输入':'离线 · 可以输入'
+    view('home','腕上DOT',line,'',['问 DOT','看进度'],google?'设置':'退出','收件箱')
+  }
+  function settings(){
+    const options=['稍后提醒']
+    if(manage)options.push('个人服务')
+    options.push('退出配对')
+    view('settings','设置',verified?'已配对':connecting?'正在连接':'连接中断','',options,'首页',verified?'':'重新连接')
+  }
+  function logoutCheck(){
+    view('logoutCheck','退出配对吗','退出后需重新配对','用系统返回关闭\n可保留配对',[],'取消','确认退出')
   }
   function expired(){if(!bearer||now()>=expires){home();return true}return false}
   function trouble(reason){
@@ -92,8 +105,17 @@ export default function createClient(render,request,origin,now,schedule,clear,se
   function call(path,body,done,until){
     const wrist=path==='requestPin'||path==='claimPin'
     if(!wrist&&path!=='pair'&&expired())return
+    if(google&&!verified&&!wrist&&path!=='pair'){
+      // 输入可以先走。只有读请求或本人点过的草稿核对才可等连接恢复后继续。
+      if(['list','status','letters','draft'].indexOf(path)<0)return home()
+      view('connect','正在连接','核对配对状态',path==='draft'?'已保留草稿':'正在恢复连接',[],'返回','')
+      checkingDraft=path==='draft'
+      afterConnect=()=>call(path,body,done,until)
+      return resume()
+    }
     if(wrist)view('wait',path==='requestPin'?'正在取码':'正在配对','Gmail',path==='requestPin'?'配对码将发到邮箱':'正在验证配对码',[],'返回','')
     else if(until)view('watch','等回信','#'+body.id.slice(-4)+' · 正在查询','本页自动刷新\n最长 3 分钟',[],'停止','')
+    else if(path==='draft')view('wait','核对草稿','尚未发信',draft,[],'修改','')
     else view('wait',path==='confirm'?'正在提交':'正在查询','腕上DOT',path==='confirm'?'返回后可查进度':'返回结束等待',[],'返回','')
     checkingDraft=path==='draft'
     if(!until&&!pending&&['list','status','letters'].indexOf(path)>=0)repeatRead=()=>call(path,body,done)
@@ -119,9 +141,8 @@ export default function createClient(render,request,origin,now,schedule,clear,se
       }
       if(wrist)return view('error','配对提示',code+' · '+explanation,path==='requestPin'?'取码结果未确认\n1 分钟后再试':'配对结果未确认\n请稍后再试',[],'首页','')
       if(until)return stopWatching(now()>=until?'等待已结束':'查询中断',code+' '+explanation)
-      if(path==='resume'){verified=false;return home()}
       if(google&&pending)return recovery(code+' 待核对')
-      if(path==='draft')return view('draftError','草稿未确认',code+' · 未发信',draft,[],'修改','重新检查')
+      if(path==='draft')return view('draftError','草稿已保留',code+' · 未发信',draft,[],'修改','重新检查')
       if(google&&(path==='status'||path==='list')){
         // 单条邮件损坏或被删除时，仍可手动查看更早的消息。服务最多接收 0–99。
         const skip=path==='list'&&body.offset<99&&['M02','M03','M04','G404'].indexOf(code)>=0
@@ -133,13 +154,30 @@ export default function createClient(render,request,origin,now,schedule,clear,se
       }
       trouble(path==='confirm'?'发送结果待核对\n请先查记录':explanation+'\n'+code)
     }
-    timer=schedule(()=>fail('T18'),until?Math.min(18000,Math.max(1,until-now())):18000)
+    // 仅续接已经发出的查询或提交回执。只在前台处理响应，沿用原超时，绝不重发。
+    const timeout=until?Math.min(18000,Math.max(1,until-now())):18000
+    const end=now()+timeout
+    let deliver=null
+    if(repeatRead||until||google&&path==='confirm')resumeRequest=()=>{
+      if(deliver)return deliver()
+      if(now()>=end)return fail('T18')
+      render(cardView)
+      timer=schedule(()=>fail('T18'),end-now())
+    }
+    function receive(fn){
+      if(tag!==serial)return
+      if(hidden&&resumeRequest){
+        if(!deliver)deliver=now()>=end?()=>fail('T18'):fn
+        return
+      }
+      fn()
+    }
+    timer=schedule(()=>fail('T18'),timeout)
     const header={'Content-Type':'application/json'}
     if(bearer)header.Authorization='Bearer '+bearer
     try{
       request({url:origin+'/wrist/'+path,header:header,method:'POST',responseType:'text',data:JSON.stringify(body),
-        fail:fail,success:r=>{
-          if(tag!==serial)return
+        fail:e=>receive(()=>fail(e)),success:r=>receive(()=>{
           if(wrist&&r.code!==200){
             if(path==='claimPin'&&r.code===401)return view('retryPin','配对码有误','累计错 3 次暂停','输入本次取码\n邮件中的数字',[],'首页','重新输入')
             if(r.code===403||r.code===409){
@@ -171,18 +209,53 @@ export default function createClient(render,request,origin,now,schedule,clear,se
             }
             done(data)
           }catch(e){fail('R06')}
-        }})
+        })})
     }catch(e){fail()}
   }
+  // 联网独立于页面计时器。切到键盘不取消校验，离开应用或注销则忽略旧响应。
+  function disconnect(){
+    connectionId++;connecting=false;afterConnect=null
+    if(connectionTimer!==null)clear(connectionTimer)
+    connectionTimer=null
+  }
   function resume(){
-    verified=false
-    call('resume',{resume:true},r=>{
+    if(connecting||hidden||expired())return
+    verified=false;connecting=true
+    const n=++connectionId
+    if(page==='restore'||page==='home')home()
+    if(page==='settings')settings()
+    function finish(response){
+      if(n!==connectionId)return
+      const next=afterConnect
+      disconnect()
+      if(expired())return
+      if(response&&response.code===401){
+        forget();return home()
+      }
+      if(!response||response.code!==200||!response.data){
+        if(page==='connect'){
+          if(checkingDraft)return view('draftError','草稿已保留','连接中断 · 未发信',draft,[],'修改','重新检查')
+          if(pending)return recovery('连接中断')
+          view('readError','连接中断','检查手机连接','恢复后继续查询',[],'首页','重新查询')
+          repeatRead=next
+        }else if(page==='home')home()
+        else if(page==='settings')settings()
+        return
+      }
+      const r=response.data
       if(r.expires!==(serverExpires||expires)||['PAIR_ONLY','LIVE'].indexOf(r.mode)<0){forget();return trouble('配对状态不一致')}
       pairOnly=r.mode==='PAIR_ONLY'
-      lettersAllowed=r.mode==='LIVE'&&r.letters===true
+      lettersAllowed=!pairOnly&&r.letters===true
       verified=true
-      home()
-    })
+      if(pairOnly)return home()
+      if(next)return next()
+      if(page==='settings')settings()
+      else if(page==='home'||page==='paired')home()
+    }
+    connectionTimer=schedule(()=>finish(null),18000)
+    try{request({url:origin+'/wrist/resume',header:{Authorization:'Bearer '+bearer,'Content-Type':'application/json'},
+      method:'POST',responseType:'text',data:'{"resume":true}',success:finish,fail:()=>finish(null)})}
+    catch(e){finish(null)}
   }
   function wristKeys(){
     if(ticket&&ticket.expires>now()){shortPin=true;return openKeys(true)}
@@ -253,10 +326,10 @@ export default function createClient(render,request,origin,now,schedule,clear,se
     call('draft',payload,r=>{
       if(r.state!=='draft'||!r.id||google&&!/^[a-f0-9]{24}$/.test(r.id)||r.text!==draft||r.parent!==parent)return trouble('内容不一致\n已停止')
       job=r
-      const showConfirm=()=>view('confirm',parent?'回复 DOT':'发给 DOT',demo?'离线演示':parent?'接续回信 #'+parent.slice(-4):'收件人 · 个人 DOT',draft,[],'取消',demo?'模拟发送':'确认发送')
+      const showConfirm=()=>view('confirm',parent?'回复 DOT':'发给 DOT',demo?'离线演示':parent?'接续回信 #'+parent.slice(-4):'收件人 · 个人 DOT',draft,[],'修改',demo?'模拟发送':'确认发送')
       if(demo)return showConfirm()
       // 不让上一屏的连点落到相同位置的发送键。
-      view('confirm','核对内容',demo?'离线演示':'收件人 · 个人 DOT',draft,[],'取消','')
+      view('confirm','核对内容',demo?'离线演示':'收件人 · 个人 DOT',draft,[],'修改','')
       const check=serial
       timer=schedule(()=>{if(check===serial)showConfirm()},750)
     })
@@ -265,18 +338,25 @@ export default function createClient(render,request,origin,now,schedule,clear,se
     const record={target:'DOT',expires:expires,token:bearer}
     if(serverExpires)record.serverExpires=serverExpires
     if(pending)record.pending=pending
+    else if(lastSent)record.recent=lastSent.id
     session.save(record,done)
   }
   function recovery(reason){
     view('recovery','发送待核对','#'+pending.slice(-4)+' · '+(reason||'待查询'),'按原编号查询\n这条消息的状态',[],'核对邮箱','查原编号')
   }
-  function resolvePending(r){
+  function resolvePending(r,submittedAt){
     if(!r||r.id!==pending)return recovery('编号不符')
     if(r.state==='manual'||r.state==='unknown')return recovery('请核对邮箱')
     if(['sent','answered'].indexOf(r.state)<0||typeof r.text!=='string'||
       r.state==='answered'&&typeof r.reply!=='string')return recovery('状态未确认')
+    lastSent={id:r.id,position:0}
     pending='';savePending()
     position=0;total=r.total||1
+    if(submittedAt!==undefined&&r.state==='sent'){
+      job=r
+      if(now()>=submittedAt+180000)return stopWatching('等待已结束')
+      return watch(submittedAt+180000,0,submittedAt+firstDelay)
+    }
     show(r)
   }
   function staleDraft(){
@@ -289,14 +369,14 @@ export default function createClient(render,request,origin,now,schedule,clear,se
     if(expired())return
     const id=job.id
     function send(){
+      const sent=now()
       if(google){
-        const sent=now()
         recentSends=recentSends.filter(x=>x.at<=sent&&sent-x.at<firstDelay&&x.id!==id)
         recentSends.push({id:id,at:sent})
       }
       call('confirm',{id:id,text:draft,parent:parent,confirmed:true},r=>{
         if(r.id!==id||r.text!==draft)return google?recovery('请核对记录'):trouble('请核对记录')
-        if(google)return resolvePending(r)
+        if(google)return resolvePending(r,sent)
         position=0;total=r.total||1;show(r)
       })
     }
@@ -310,15 +390,15 @@ export default function createClient(render,request,origin,now,schedule,clear,se
     const tag=serial
     savePending(ok=>{
       if(tag!==serial)return
-      if(interrupted){
-        // 尚未调用 confirm。等本次写入返回后再清编号，避免旧写入覆盖清除操作。
-        pending='';savePending();home()
-        return view('notSent','未发送','提交前已离开','本机草稿已清空',[],'首页','')
-      }
       if(expired())return
-      if(!ok){
-        pending='';savePending()
-        return trouble('未发送\n编号保存失败')
+      if(interrupted||!ok){
+        // 编号写入完成前离开，尚未调用 confirm。退回核对，保留本人输入。
+        pending='';savePending();job=null
+        const left=saveInterruptedAt+holdMs-now()
+        if(interrupted&&(left<=0||left>holdMs))return home()
+        view('draftError','未发送',interrupted?'提交前已离开':'编号保存失败',draft,[],'修改','重新检查')
+        if(hidden)pausePage(left)
+        return
       }
       if(staleDraft()){pending='';savePending();return}
       send()
@@ -328,7 +408,7 @@ export default function createClient(render,request,origin,now,schedule,clear,se
     call('status',{id:r.id},x=>x.id===r.id?show(x):trouble('回信编号不符'))
   }
   function recent(){
-    const mark=bookmark
+    const mark=bookmark||lastSent
     if(!mark)return list(0)
     position=mark.position
     if(!mark.version)return status(mark)
@@ -368,13 +448,14 @@ export default function createClient(render,request,origin,now,schedule,clear,se
     }
     watch(start+180000,0,first)
   }
-  function watch(until,tries,first){
-    if(expired()||!canWatch())return
+  function watch(until,tries,first,resumeAt){
+    if(hidden||expired()||!canWatch())return
     const id=job.id
+    monitor={id:id,until:until,tries:tries,first:first,due:first}
     // 后续时点相对首查计算。旧消息和重开后的消息可立即查。
     const offsets=[0,6,12,20,30,42,56,72,90,110,130,150,172]
     const check=()=>{
-      if(expired())return
+      if(hidden||expired())return
       if(now()>=until||tries>=offsets.length)return stopWatching('等待已结束')
       call('status',{id:id},r=>{
         if(r.id!==id)return trouble('回信编号不符')
@@ -383,10 +464,11 @@ export default function createClient(render,request,origin,now,schedule,clear,se
       },until)
     }
     const time=now()
-    if(!tries&&first<=time)return check()
+    if(resumeAt?time>=resumeAt:!tries&&first<=time)return check()
     let next=tries
     while(next<offsets.length&&first+offsets[next]*1000<=time)next++
-    const due=!tries?first:next<offsets.length?Math.min(until,Math.max(first+offsets[next]*1000,time+3000)):until
+    const due=resumeAt?resumeAt:!tries?first:next<offsets.length?Math.min(until,Math.max(first+offsets[next]*1000,time+3000)):until
+    monitor.due=due
     const ms=Math.min(due,expires)-time
     if(ms<=0)return stopWatching('等待已结束')
     const waiting='约 '+Math.ceil(ms/1000)+(due>=until||due>=expires?' 秒后结束':' 秒后再查')
@@ -399,54 +481,76 @@ export default function createClient(render,request,origin,now,schedule,clear,se
     timer=schedule(()=>{if(serial===tag)check()},ms)
   }
   function refresh(){
+    const wasHidden=hidden
+    hidden=false
     if(bearer&&now()>=expires)return home()
-    if(!pausedUntil)return
+    if(!pausedUntil){
+      if(wasHidden&&cardView)render(cardView)
+      if(wasHidden&&google&&bearer&&!verified)return resume()
+      return
+    }
     const left=pausedUntil-now()
-    pausedUntil=0;stop()
-    if(left<=0||left>120000)return home()
-    // 只拦截刚亮屏且没有新触摸的尾随返回，主动触摸会立即取消保护。
-    wakeUntil=now()+250
+    pausedUntil=0
+    if(left>0&&left<=holdMs)wakeUntil=now()+250
+    if(resumeRequest&&left>0&&left<=holdMs){
+      if(timer!==null)clear(timer)
+      return resumeRequest()
+    }
+    stop()
+    if(left<=0||left>holdMs){home();if(google&&bearer&&!verified)resume();return}
     if(page==='pin')return shortPin?wristKeys():openKeys(true)
+    if(page==='connect'&&repeatRead)return repeatRead()
+    if(google&&bearer&&!verified&&page!=='connect')resume()
     if(page==='keys')return keyboard.show()
-    if(page==='confirm'||page==='wait'&&checkingDraft){
+    if(page==='confirm'||(page==='wait'||page==='connect')&&checkingDraft){
       checkingDraft=false;job=null
       return review(draft)
     }
-    if(page==='watch')return stopWatching('等待已暂停','可手动刷新回信')
-    if(page==='wait'&&repeatRead){
-      const retry=repeatRead
-      view('readError','查询已暂停','查看回信或记录','点「重新查询」继续',[],'首页','重新查询')
-      repeatRead=retry
-      return
+    if(page==='watch'&&monitor&&canWatch()&&monitor.id===job.id){
+      const m=monitor
+      if(now()>=m.until)return stopWatching('等待已结束')
+      // 熄屏期间不补发错过的轮询。亮屏时最多查一次，之后沿用原截止时间。
+      return watch(m.until,m.tries,m.first,m.due)
     }
     if(cardView)return render(cardView)
     home()
   }
   function hide(){
-    if(pausedUntil||page==='restore')return
+    if(hidden)return
+    hidden=true
+    if(page==='connect'&&!checkingDraft&&!pending)repeatRead=afterConnect
+    disconnect()
+    if(page==='restore')return
     // 暂停未完成的拖动。已经滑动过的手指还可能产生尾随点击，保护期由下一次触摸解除。
     drag=null;wakeUntil=0
     if(page==='saving'){
       if(pending){
+        if(!interrupted)saveInterruptedAt=now()
         interrupted=true
-        draft='';original='';reminder='';parent='';parentVersion='';job=null;parts=[]
       }
       return
     }
     const safe=['keys','review','draftError','discard','restoreDraft','remind','confirm','inbox','empty','end',
       'detail','letter','letterMenu','options','related','question','watch','stopped','readError','skipError','mailNotice','changed']
-    if(page==='pin'||bearer&&(!google||verified)&&!pending&&
-       (safe.indexOf(page)>=0||page==='wait'&&(checkingDraft||repeatRead))){
+    if(page==='pin'||resumeRequest||bearer&&!pending&&
+       (safe.indexOf(page)>=0||(page==='connect'||page==='wait')&&(checkingDraft||repeatRead))){
       if(bearer&&now()>=expires)return home()
-      // 使旧请求、轮询、按键延时失效。遮住页面，正文和键码留在内存中。
-      stop();pin=''
-      pausedUntil=now()+120000
-      const tag=serial
-      timer=schedule(()=>{if(tag===serial&&pausedUntil)home()},120000)
-      render({title:'腕上DOT',line:'已暂停',body:'',typing:false,card:true,options:[],keys:[],left:'',right:''})
-      return
+      return pausePage(holdMs)
     }
     if(google&&page!=='start'&&page!=='home'&&page!=='paired')home()
+    cover()
+  }
+  function pausePage(ms){
+    // 暂停在途请求的超时回调，取消其余页面操作。正文和键码只留在内存中。
+    if(resumeRequest){if(timer!==null)clear(timer)}else stop()
+    pin=''
+    pausedUntil=now()+ms
+    const tag=serial
+    timer=schedule(()=>{if(tag===serial&&pausedUntil)home()},ms)
+    cover()
+  }
+  function cover(){
+    render({title:'腕上DOT',line:'已暂停',body:'',typing:false,card:true,options:[],keys:[],left:'',right:''})
   }
   function inbox(){
     call('list',{offset:position},r=>{
@@ -583,7 +687,7 @@ export default function createClient(render,request,origin,now,schedule,clear,se
     if(pairing){pin='';return pinView()}
     page='keys'
     keyboard=createKeyboard(draft,24-reminder.length,reminder?'输入提醒内容':'',drawKeys,
-      value=>review(reminder+value),text=>{
+      value=>{draft=reminder+value;prepare()},text=>{
         if(editing){
           if(reminder+text===original)return review(original)
           returnKeys=keyboard
@@ -629,6 +733,10 @@ export default function createClient(render,request,origin,now,schedule,clear,se
     if(page==='home'){
       if(!i)return compose()
       if(i===1)return recent()
+    }
+    if(page==='settings'){
+      if(items[i]==='个人服务')return manage()
+      if(items[i]==='退出配对')return logoutCheck()
       return view('remind','稍后提醒','请 DOT 发邮件提醒','',['5 分钟后','15 分钟后','30 分钟后'],'首页','')
     }
     if(page==='remind'){
@@ -659,10 +767,10 @@ export default function createClient(render,request,origin,now,schedule,clear,se
   }
   function back(){
     if(page==='start'||page==='home'||page==='paired')return false
-    if(page==='retry'||page==='recovery')return false
-    if(page==='watch'){detail();return true}
+    if(page==='recovery')return false
+    if(page==='watch'){show(job);return true}
     if(page==='saving')return true
-    if(page==='wait'&&google&&!verified){home();return true}
+    if(page==='connect'){if(checkingDraft)review(draft);else home();return true}
     if(page==='discard'||page==='restoreDraft'){
       if(!returnKeys){review(draft);return true}
       stop();page='keys';keyboard=returnKeys;returnKeys=null
@@ -701,11 +809,11 @@ export default function createClient(render,request,origin,now,schedule,clear,se
       if(page==='start'&&google&&ticket)return requestPin(true)
       if(page==='restoreDraft'){returnKeys=null;return review(original)}
       if(page==='discard')return home()
-      if(page==='review'||page==='draftError')return edit()
-      if(google&&(page==='home'||page==='paired'||page==='retry')){
-        return view('logoutCheck','退出配对吗','退出后需重新配对','用系统返回关闭\n可保留配对',[],'取消','确认退出')
-      }
-      if(page==='home'||page==='paired'||page==='retry')return logout()
+      if(page==='review'||page==='draftError'||page==='confirm'||page==='wait'&&checkingDraft)return edit()
+      if(page==='start'&&manage)return manage()
+      if(google&&page==='home')return settings()
+      if(google&&page==='paired')return logoutCheck()
+      if(page==='home'||page==='paired')return logout()
       if(page==='recovery')return view('ack','核对发送记录','消息 #'+pending.slice(-4),'在 Gmail 核对后\n点「已核对」',[],'返回','已核对')
       if(page==='skipError'){position++;return inbox()}
       if(page==='inbox'){position=(position+1)%total;return inbox()}
@@ -730,7 +838,7 @@ export default function createClient(render,request,origin,now,schedule,clear,se
     if(page==='stopped'||page==='watch')return status(job)
     if(page==='recovery')return call('status',{id:pending},resolvePending)
     if(page==='ack'){pending='';savePending();return home()}
-    if(page==='retry'||page==='paired')return resume()
+    if(page==='settings'||page==='paired')return resume()
     if(page==='home')return inbox()
     if(page==='inbox')return status(job)
     if(page==='empty')return compose()
@@ -792,7 +900,7 @@ export default function createClient(render,request,origin,now,schedule,clear,se
     }
   }
   function touch(kind,e){
-    if(pausedUntil)return true
+    if(hidden||pausedUntil)return true
     if(kind==='start'){drag=null;blockUntil=0;wakeUntil=0}
     const active=e&&e.touches
     if(active&&active.length>1){drag=null;blockUntil=now()+350;return true}
@@ -819,7 +927,7 @@ export default function createClient(render,request,origin,now,schedule,clear,se
     return true
   }
   function tap(fn){return value=>{
-    if(pausedUntil||value==='back'&&now()<wakeUntil)return true
+    if(hidden||pausedUntil||value==='back'&&now()<wakeUntil)return true
     wakeUntil=0
     if(value==='back'||now()>=blockUntil)return fn(value)
   }}
@@ -829,12 +937,23 @@ export default function createClient(render,request,origin,now,schedule,clear,se
     session.load(s=>{
       if(n!==serial)return
       if(google&&s&&s.ticket){ticket=s;nextPinAt=s.expires-120000;return home()}
-      if(s&&s.token){bearer=s.token;expires=s.expires;if(google){serverExpires=s.serverExpires||0;pending=s.pending||'';armExpiry();return resume()}}
+      if(s&&s.token){
+        bearer=s.token;expires=s.expires
+        if(google){
+          serverExpires=s.serverExpires||0
+          pending=s.pending||''
+          if(s.recent&&!pending)lastSent={id:s.recent,position:0}
+          armExpiry()
+          if(!bearer)return
+          if(hidden||pending)home()
+          return resume()
+        }
+      }
       home()
     })
   }else home()
   return {touch:touch,act:tap(act),key:tap(key),choose:tap(choose),hide:hide,refresh:refresh,close:()=>{
-    disarm();stop();pausedUntil=0;cardView=null;drag=null;recentSends=[]
+    disconnect();disarm();stop();pausedUntil=0;monitor=null;lastSent=null;cardView=null;drag=null;recentSends=[]
     if(page==='saving'&&pending){pending='';savePending()}
     returnKeys=null;bookmark=null;repeatRead=null;if(session)session.close();bearer='';pin='';draft='';parent='';job=null;pending='';parts=[];original='';reminder='';keyboard=null}}
 }

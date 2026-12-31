@@ -2,14 +2,14 @@
 
 **English** · [简体中文](README.md) · [Prompt for Dot](PROMPT.en.txt)
 
-Send your Dot the original ZIP from the [release page](https://github.com/hanbinglei/WristDOT/releases/tag/v0.6.0-preview.1-en) and paste the contents of `PROMPT.en.txt` into the same chat. If attachments are unavailable, extract the ZIP in a private local folder and share this guide. Keep personal builds and configuration details on your own devices.
+Send your Dot the verified original ZIP for this version and paste the contents of `PROMPT.en.txt` into the same chat. If attachments are unavailable, extract the ZIP in a private local folder and share this guide. Keep personal builds and configuration details on your own devices.
 
 WristDOT sends short messages to one Dot by email. The band uses your phone for network access. Your private Google Apps Script project handles Gmail. After setup you can turn off the computer. Both packages include this guide. Follow only the path for the ZIP you downloaded.
 
 | What you see at the root of the extracted ZIP | Path |
 | --- | --- |
-| A ready-made `.rpk` and a WristDOT Link `.abp` | **Universal** · 0.6.0 preview · `org.wristdot.link` · v41 |
-| `wrist.cjs` and `engine/` with no ready-made app | **Personal** · 0.5.13 R2 · `org.wristdot.band` · v40 |
+| A ready-made `.rpk` and a WristDOT Link `.abp` | **Universal** · 0.6.1 preview · `org.wristdot.link` · v42 |
+| `wrist.cjs` and `engine/` with no ready-made app | **Personal** · 0.5.14 R2 · `org.wristdot.band` · v41 |
 
 If you see the repository source tree instead, download a packaged ZIP from Releases. Never combine files from different builds. The universal preview has passed offline tests. Actual Bluetooth setup, phone connectivity and email delivery still need verification on your device.
 
@@ -59,7 +59,7 @@ Optional  7  Send a question and read the reply
 
 **Universal.** Repeat the device check from step 2. After the numbers match, privately paste your complete Google web app URL into Link. Select **检查地址** (Check URL). Compare the last eight characters of the deployment ID immediately before `/exec` with your own deployment page. Select **发送个人服务地址** (Send service URL). Verify the same eight characters on the band before tapping **保存** (Save).
 
-Close and reopen the band app. Look for **已保存个人服务** (Personal service saved) and check the suffix again. If Link missed the confirmation, check the band before retrying. A matching suffix helps detect mistakes. Always verify the full URL at the source. If it is wrong, follow the reset instructions below. Disconnect AstroBox and restore Mi Fitness sync.
+After saving, verify **已保存个人服务** (Personal service saved) and the suffix. Reopening now takes you directly to pairing. Tap **服务** (Service) to check the suffix again. If Link missed the confirmation, check the band before retrying. A matching suffix helps detect mistakes. Always verify the full URL at the source. If it is wrong, follow the reset instructions below. Disconnect AstroBox and restore Mi Fitness sync.
 
 **Personal.** In a private interactive terminal in the extracted folder, run `node wrist.cjs build`. When prompted for `/exec`, paste the URL yourself into the hidden input and press Enter. Wait for a verified RPK and SHA-256 in `private-output/`. Only install the file generated in this run. It contains your private URL. Keep it local. If the build fails, you can archive the inactive deployment.
 
@@ -84,22 +84,28 @@ By default, the inbox covers requests from the band. To also view recent message
 
 **Personal only.** After the wearer confirms the target, package ID and version, install the private RPK in AstroBox. Check before overwriting any existing installation. If necessary, pause phone Bluetooth without unbinding. Disconnect the computer after installation.
 
-**Both paths.** Restore phone Bluetooth and check Mi Fitness sync. Open WristDOT. On the universal version, tap **进入 DOT** (Open Dot). Tap **获取配对码** (Get pairing code) once. This sends an email to your own Gmail. Enter the four digits on the band within three minutes. If busy, wait. A new code does not immediately invalidate an earlier one. Never share a code in chat.
+**Both paths.** Restore phone Bluetooth and check Mi Fitness sync. Open WristDOT. If the first save screen is still open, tap **进入 DOT** (Open Dot). Tap **获取配对码** (Get pairing code) once. This sends an email to your own Gmail. Enter the four digits on the band within three minutes. If busy, wait. A new code does not immediately invalidate an earlier one. Never share a code in chat.
 
 Look for **问 DOT** (Ask Dot). Try typing and discard the draft. Pairing is now verified. After the session expires, request another code. The saved deployment can stay in place.
 
 ## 7. Optional live test
 
-The wearer chooses whether to send a real email. Use a harmless question. Tap **完成** (Done), **检查草稿** (Review draft) and, after checking it, **确认发送** (Confirm send) once. Dot may treat it as a real task. A sent email cannot reliably be recalled.
+The wearer chooses whether to send a real email. Use a harmless question. Tap **核对** (Check) to send the draft to your own script for verification. Check the recipient and text, then tap **确认发送** (Confirm send) once. Dot may treat it as a real task. A sent email cannot reliably be recalled.
 
-Choose **等回信 3 分钟** (Wait up to three minutes). The first automatic check begins about 25 seconds after submission. Tap **立即刷新** (Refresh now) for a manual check. If interrupted, open **收件箱** (Inbox) and refresh the original request. Avoid duplicate sends.
+WristDOT waits automatically for up to three minutes in the foreground. The first automatic check begins about 25 seconds after submission. Tap **立即刷新** (Refresh now) for a manual check. If interrupted, open **收件箱** (Inbox) and refresh the original request. Avoid duplicate sends.
 
 Only mark the full test complete when the correct reply appears under the original question on the band. If skipped, record “Paired, live delivery untested.” Keep a short progress note with no personal details. Verify phone sync again. Record locked-phone behavior separately.
+
+## Everyday use
+
+A saved, current pairing opens at the home screen. Tap **问 DOT** to start typing while the connection is checked. If offline, tap **重新检查** to retry the draft check once connected. A new send still requires confirmation.
+
+Screen sleep pauses polling. The app keeps text and reading position in memory for up to five minutes while hidden. Closing the app clears unsent text. After reopening, tap **查回信** to check the most recent request. If delivery is uncertain, tap **查原编号** to check the original ID. The band stores at most one pending or recent request ID with your session.
 
 ## Privacy and shutdown
 
 - The universal band app stores the URL locally. The personal build embeds it in the RPK. Treat the computer, clipboard, host app and band as sensitive. The matching numbers help avoid mistakes and do not authenticate ownership.
 - If the band goes missing or you suspect unauthorized use, run `lockMyBand` in the private editor to revoke sessions and pause pairing. If you accidentally deployed the admin functions, archive that deployment immediately.
-- To clear a saved universal configuration, lock the old pairing first. Reopen the band app and tap **重设 → 确认清除** (Reset → Confirm clear) before entering Dot. **清除配置** means Clear configuration. Local reset leaves the online service intact.
+- To clear a saved universal configuration, lock the old pairing first. Open **设置 → 个人服务** (Settings → Personal service) or **服务** (Service) on the unpaired screen. Tap **重设 → 确认清除** (Reset → Confirm clear). **清除配置** means Clear configuration. Local reset leaves the online service intact.
 - To shut down completely, archive all active deployments of this project, revoke its Google authorization and remove the app and plugin if desired. Mail already sent or received stays in Gmail.
 - Use the band only where communication is permitted. Avoid private third-party information and confidential work material. Troubleshooting needs just the version, step and short error code.

@@ -161,7 +161,7 @@ export default function createKeyboard(text,max,title,draw,finish,leave){
     suggest='';more=false
     const nums=mode===2&&!panel
     let hint=['九键拼音','分组英文','数字'][mode],switcher=mode===2?'中文':'编辑'
-    let eraseText='退格',doneText='完成'
+    let eraseText='退格',doneText='核对'
     options=[];keys=[] // 新面板不继承上一页键值
     if(panel){
       const count=Math.max(1,Math.ceil(list.length/9))

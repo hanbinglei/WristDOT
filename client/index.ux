@@ -7,11 +7,10 @@
       </div>
       <text if="{{!v.turn}}" class="line">{{v.line}}</text>
       <div if="{{v.primary}}" class="list">
-        <text if="{{v.lettersEntry}}" class="mailDoor" onclick="letters">DOT 来信</text>
         <text class="ask" onclick="ask">问 DOT</text>
         <div class="secondary">
-          <text class="shortcut" onclick="recent">{{v.recent}}</text>
-          <text class="shortcut" onclick="remind">稍后提醒</text>
+          <text class="{{v.progressStyle}}" onclick="recent">{{v.recent}}</text>
+          <text if="{{v.lettersEntry}}" class="shortcut" onclick="letters">DOT 来信</text>
         </div>
       </div>
       <div if="{{v.otherMenu}}" class="list">
@@ -209,7 +208,6 @@ export default {
   reselect(){app.act('reselect')},
   suggest(){app.act('suggest')},
   more(){if(this.v.more)app.act('more')},
-  remind(){app.choose(2)},
   edit(){app.act('edit')},
   mode(){app.act('mode')},
   utility(){app.act('utility')},
@@ -245,8 +243,8 @@ export default {
 .actions { width:310px; height:82px; justify-content:center; align-items:center; }
 .left { width:116px; height:68px; border-radius:34px; margin-right:8px; background-color:#242628; color:#e7e9ea; text-align:center; font-size:25px; }
 .right { width:156px; height:68px; border-radius:34px; background-color:#f4f5f5; color:#111316; text-align:center; font-size:25px; font-weight:bold; }
-.mailDoor { width:292px; height:72px; margin-bottom:4px; font-size:28px; font-weight:bold; text-align:center; color:#deecff; background-color:#233c60; border-radius:32px; }
-.ask { width:292px; height:78px; margin:4px; text-align:center; font-size:31px; font-weight:bold; color:#091626; background-color:#8ac7ff; border-radius:35px; }
+.mailDoor { width:292px; height:74px; margin:4px; font-size:28px; font-weight:bold; text-align:center; color:#deecff; background-color:#233c60; border-radius:32px; }
+.ask { width:292px; height:104px; margin-bottom:12px; text-align:center; font-size:31px; font-weight:bold; color:#091626; background-color:#8ac7ff; border-radius:35px; }
 .secondary { width:308px; height:82px; justify-content:center; align-items:center; }
 .shortcut { width:142px; height:74px; margin:4px; font-size:26px; text-align:center; color:#e0efff; background-color:#172333; border-radius:36px; }
 .placeholder { width:260px; height:52px; padding-top:10px; font-size:26px; text-align:center; color:#9ba5b2; }
