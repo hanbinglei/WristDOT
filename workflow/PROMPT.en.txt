@@ -1,4 +1,4 @@
-Please help me set up WristDOT in English. Read README.en.md in the attached ZIP and identify whether I have the universal preview or the personal build.
+Please help me set up WristDOT in English. Read README.en.md in the attached ZIP and use the included RPK and WristDOT Link plugin.
 
 Show a seven-step progress tracker in this chat. For the current step, explain what it does, what data and permissions it uses, the risks involved, how to undo it and how we will know it worked. Handle the parts you can with the access I have granted. When I need to act, give me one action at a time and include the exact Chinese label I should look for.
 

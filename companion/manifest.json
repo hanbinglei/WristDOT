@@ -2,7 +2,7 @@
   "id": "org.wristdot.link.web",
   "name": "WristDOT Link",
   "version": "0.6.0",
-  "description": "仅向已核对的腕上DOT通用预览版同步个人部署地址",
+  "description": "仅向已核对的「腕上DOT」同步个人部署地址",
   "author": "hanbinglei",
   "website": "https://github.com/hanbinglei/WristDOT",
   "runtime": "javascript",

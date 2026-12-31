@@ -2,14 +2,23 @@
 // WD 的值依次是 ChatGPT 登录用的 Gmail 主地址和本人的 DOT 地址，以一个空格分隔。
 function activateMyBand(){
   if(arguments.length)throw Error('只允许本人运行')
-  activateBand_(false)
+  activateBand_(0.5)
 }
-// 由本人在激活时二选一。全天配对从成功配对起算，重开不延长。
+// 由本人在激活时四选一。有效期从成功配对起算，重开不延长。
 function activateMyBand24h(){
   if(arguments.length)throw Error('只允许本人运行')
-  activateBand_(true)
+  activateBand_(24)
 }
-function activateBand_(day){
+function activateMyBand7d(){
+  if(arguments.length)throw Error('只允许本人运行')
+  activateBand_(168)
+}
+function activateMyBand30d(){
+  if(arguments.length)throw Error('只允许本人运行')
+  activateBand_(720)
+}
+function activateBand_(hours){
+  if(![0.5,24,168,720].includes(hours))throw Error('请选择支持的配对时长')
   withLock_(p=>{
     const keys=Object.keys(p.getProperties())
     const compact=keys.length===1&&keys[0]==='WD'
@@ -24,7 +33,7 @@ function activateBand_(day){
       throw Error('本人 Gmail 主地址、DOT 地址格式、Gmail 服务或授权不符。尚未启用。')
     }
     const config={WD_OWNER:owner,WD_DOT:target,WD_MODE:'LIVE'}
-    if(day===true)config.WD_SESSION_HOURS='24'
+    if(hours>0.5)config.WD_SESSION_HOURS=String(hours)
     p.setProperties(config)
     if(compact)p.deleteProperty('WD')
   })

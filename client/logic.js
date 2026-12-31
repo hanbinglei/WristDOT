@@ -21,7 +21,8 @@ export default function createClient(render,request,origin,now,schedule,clear,se
     if(!google||!bearer)return
     const remaining=expires-now()
     if(remaining<=0)return home()
-    expiryTimer=schedule(armExpiry,remaining)
+    // 30 天超出常见计时器的有符号 32 位上限，按绝对截止时间分段检查。
+    expiryTimer=schedule(armExpiry,Math.min(remaining,86400000))
   }
   let pairOnly=false,pending='',verified=false,repeatRead=null,interrupted=false
   let reminder='',original='',parentVersion='',changedId=''
@@ -293,8 +294,10 @@ export default function createClient(render,request,origin,now,schedule,clear,se
       if(google&&(!/^[a-f0-9]{64}$/.test(r.token)||['PAIR_ONLY','LIVE'].indexOf(r.mode)<0))return trouble('配对信息无效')
       pairOnly=r.mode==='PAIR_ONLY'
       lettersAllowed=google&&r.mode==='LIVE'&&r.letters===true
-      // 仅在正式服务明确启用全天模式时接受长会话，重开应用沿用原截止时间。
-      const lifetime=r.mode==='LIVE'&&r.day===true?86400000:1800000
+      // 兼容原 24 小时服务。长期会话只接受明确列出的固定选项。
+      const hours=r.hours===undefined?(r.day===true?24:0.5):r.hours
+      if(google&&[0.5,24,168,720].indexOf(hours)<0)return trouble('配对时长无效')
+      const lifetime=r.mode==='LIVE'?hours*3600000:1800000
       if(google&&(typeof r.expires!=='number'||r.expires>started+lifetime+60000))return trouble('请核对手环时间')
       ticket=null;shortPin=false;bearer=r.token;expires=google?Math.min(r.expires,started+lifetime):r.expires;verified=true;pin=''
       serverExpires=expires<r.expires?r.expires:0

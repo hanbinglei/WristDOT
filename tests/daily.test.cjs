@@ -1,6 +1,6 @@
-// 从通用版真正的页面入口驱动。虚拟时间、手环存储、手机网络与回信均为本进程内的合成数据。
+// 从免编译版真正的页面入口驱动。虚拟时间、手环存储、手机网络与回信均为本进程内的合成数据。
 const {test}=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm')
-const files=require('../tools/universal.cjs').source()
+const files=require('../tools/universal.cjs').source('https://mock.example')
 const slot='7'.repeat(24),key='wd.session.'+slot,id='b'.repeat(24),expires=1800000
 const url='https://script.google.com/macros/s/'+'TEST_'.repeat(10)+'/exec'
 const live={mode:'LIVE',expires},sent={state:'sent',id,text:'进度',parent:'',total:1}
@@ -23,7 +23,7 @@ function band(patch={}){
   const storage={get:o=>o.success(db[o.key]||''),set:o=>{db[o.key]=o.value;o.success()}}
   const ui={Date:class extends Date{static now(){return now}},storage,
     setTimeout:(f,ms)=>{timers.set(f,now+ms);return f},clearTimeout:f=>timers.delete(f),
-    createClient:moduleOf('logic'),sessionStore:moduleOf('session'),linkSetup:moduleOf('link'),
+    createClient:moduleOf('logic'),sessionStore:moduleOf('session'),linkSetup:moduleOf('link'),makeSetupPost:moduleOf('setup-post'),
     googleTransport:moduleOf('google-transport'),decodeGoogle:moduleOf('google-codec'),
     fetch:{fetch:o=>{
       assert.equal(o.url,url)

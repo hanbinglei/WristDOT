@@ -1,10 +1,12 @@
-// 只加载准备分发的 ZIP。所有邮箱、时钟、票据和消息均为内存测试夹具。
+// 从设备码工作流的公开文件清单构建内存测试夹具。仅使用模拟邮件、票据和时钟。
 const {test}=require('node:test'),assert=require('node:assert/strict')
 const vm=require('node:vm'),crypto=require('node:crypto'),fs=require('node:fs'),Zip=require('adm-zip')
-const {file,pack}=require('../tools/package.cjs')
-const z=new Zip(fs.existsSync(file)?fs.readFileSync(file):pack()),read=name=>z.readAsText(name)
+const {resources}=require('../tools/device-code.cjs')
+const {archive,source}=require('../tools/universal.cjs')
+const site='https://setup.example'
+const content=resources(site)
+const z=new Zip(archive(content)),read=name=>z.readAsText(name)
 const code=read('google/Code.gs'),admin=read('private/Private.gs')
-const digest=b=>crypto.createHash('sha256').update(b).digest('hex')
 const owner='person@example.invalid',target=['wristdot-fixture-01','dotmail.com'].join('@')
 const b64=v=>Buffer.from(v).toString('base64url')
 function account(mail=owner,dot=target){
@@ -41,36 +43,28 @@ function account(mail=owner,dot=target){
  }
  return state
 }
-test('Workflow 解包后逐文件摘要校验，客户端只有占位符，未打包成品、账号与历史部署',()=>{
- const sums=JSON.parse(read('CHECKSUMS.json'))
- assert.deepEqual(z.getEntries().map(e=>e.entryName).sort(),['CHECKSUMS.json',...Object.keys(sums)].sort())
- for(const [name,sum] of Object.entries(sums)){
-   assert.match(name,/^(?:template\/|private\/|google\/|engine\/|PROMPT(?:\.en)?\.txt|README(?:\.en)?\.md|START\.html|START_HERE\.md|WORKFLOW\.md|RECOVERY\.md|SOURCES\.md|wrist\.cjs|rehearsal\.cjs|Start-Windows\.cmd)/)
-   assert.doesNotMatch(name,/\.rpk|\.env|\.key|\.pem|\.log|node_modules|[.][.]/i)
-   assert.equal(digest(z.readFile(name)),sum)
+test('Workflow 文件清单只提供同一款应用的配置材料，设备端无个人地址',()=>{
+ const names=['README.md','README.en.md','PROMPT.txt','PROMPT.en.txt','google/Code.gs','google/appsscript.json','private/Private.gs']
+ assert.deepEqual(z.getEntries().map(e=>e.entryName).sort(),names.sort())
+ for(const name of names){
+   assert.equal(read(name),content[name])
    assert.doesNotMatch(read(name),/https:\/\/script\.google\.com\/macros\/s\/[a-z0-9_-]{25,}|[\w.+-]+@[\w.-]+\.[a-z]{2,}|-----BEGIN .*PRIVATE KEY/i)
  }
- const ux=read('template/pages/index/index.ux')
- assert.ok(ux.includes('__WD_ENDPOINT__')&&ux.includes('__WD_SLOT__'))
- for(const f of ['session.js','google-codec.js','google-transport.js'])assert.equal(read('template/'+f),fs.readFileSync('client/'+f,'utf8'))
- assert.equal(read('template/logic.js'),require('../tools/ime.cjs').logic())
- assert.equal(code.trimEnd(),fs.readFileSync('google/Code.gs','utf8').trimEnd())
+ const client=source(site)
+ assert.ok(client['pages/index/index.ux'].includes(site))
+ assert.ok(!client['pages/index/index.ux'].includes('script.google.com'))
+ for(const f of ['session.js','google-codec.js','google-transport.js'])assert.equal(client[f],fs.readFileSync('client/'+f,'utf8').replaceAll('\r',''))
+ assert.equal(client['logic.js'],require('../tools/ime.cjs').logic())
  assert.doesNotMatch(code,/activateMyBand|pairMyBand|lockMyBand/)
- assert.match(code,/WD_DIRECT/)
- assert.match(code,/WD_SESSION_HOURS/)
  assert.deepEqual(JSON.parse(read('google/appsscript.json')).oauthScopes.map(s=>s.split('/').at(-1)).sort(),['gmail.readonly','gmail.send'])
 })
-test('随包启动提示词可直接交给 Dot 引导配置',()=>{
- const prompt=read('PROMPT.txt')
- for(const item of ['README.md','七步','风险','撤销','配对码','授权','真实发信'])assert.ok(prompt.includes(item),item)
+test('中文版提示词只引导一次安装和设备码关联',()=>{
+ for(const item of ['README.md','七步','风险','撤销','配对码','授权','真实发信','设备码'])assert.ok(read('PROMPT.txt').includes(item),item)
  assert.ok(read('README.md').includes('[PROMPT.txt](PROMPT.txt)'))
 })
-test('English setup covers both package types and keeps sensitive input local',()=>{
- const guide=read('README.en.md'),prompt=read('PROMPT.en.txt')
- assert.ok(read('README.md').includes('](README.en.md)'))
- assert.equal([...guide.matchAll(/^## [1-7]\. /gm)].length,7)
- for(const term of ['Universal','Personal','node wrist.cjs prepare','node wrist.cjs build','lockMyBand','activateMyBand24h','Never deploy','确认发送','Privacy and shutdown'])assert.ok(guide.includes(term),term)
- for(const term of ['README.en.md','seven-step','risk','private addresses','permission','undo'])assert.ok(prompt.includes(term),term)
+test('English setup covers one shared RPK and private user confirmation',()=>{
+ for(const term of ['README.en.md','seven steps','device-code','private','consent','rollback'])assert.ok(read('PROMPT.en.txt').includes(term),term)
+ for(const term of ['lockMyBand','activateMyBand24h','activateMyBand30d','Never deploy','确认发送'])assert.ok(read('README.en.md').includes(term),term)
 })
 function freshAccount(value){
  const a=account()
@@ -79,20 +73,13 @@ function freshAccount(value){
  a.db.WD=value
  return a
 }
-test('R2 根入口包含七步交接、可用的本地链接和备用路径',()=>{
- const guide=read('README.md')
- assert.deepEqual([...guide.matchAll(/^### (\d+) · .+?\/  ([A-E]\d?)$/gm)].map(m=>m[1]+m[2]),
-   ['1A','2B','3C','4D','5E1','6E2','7E3'])
- for(const step of ['A','B','C','D','E1','E2','E3'])assert.ok(read('RECOVERY.md').includes('| '+step+' '))
- for(const name of ['README.md','README.en.md','WORKFLOW.md','START_HERE.md','RECOVERY.md','SOURCES.md','START.html']){
-   const prose=read(name).split('<script>')[0]
-   for(const [,ref] of prose.matchAll(/(?:\]\(|href=")([^)"\s]+)/g)){
-     if(!ref.startsWith('https://')&&!ref.startsWith('#'))assert.ok(z.getEntry(ref),name+' -> '+ref)
-   }
+test('两种语言的配置指南都包含七步、有效本地链接和同一个配置站点',()=>{
+ for(const name of ['README.md','README.en.md']){
+   const guide=read(name)
+   assert.deepEqual([...guide.matchAll(/^([1-7])\. /gm)].map(m=>m[1]),['1','2','3','4','5','6','7'])
+   assert.ok(guide.includes(site))
+   for(const [,ref] of guide.matchAll(/\]\(([^)]+)\)/g))if(!ref.startsWith('https://'))assert.ok(z.getEntry(ref),ref)
  }
- for(const term of ['云端电脑','整箱只读','本人确认','撤销','未验证真实往返','专属 RPK'])assert.ok(guide.includes(term))
- for(const f of ['WORKFLOW.md','START_HERE.md','START.html'])assert.ok(read(f).includes('README.md'))
- assert.ok(!z.getEntries().some(e=>/\.(exe|rpk)$/i.test(e.entryName)))
 })
 test('Workflow 单项配置支持全角空格，移除暂存值，激活不发信且不允许改绑',()=>{
  const a=freshAccount(' '+owner+'　'+target.toUpperCase()+' ')
@@ -113,12 +100,9 @@ test('Workflow 未核实的邮箱、颠倒或多余字段不能激活，出错�
    assert.equal(a.out.length,0)
  }
 })
-test('Workflow 压缩包入口与工作区一致，向导只要求一项 WD 配置',()=>{
- for(const file of ['README.md','Start-Windows.cmd','wrist.cjs','rehearsal.cjs','WORKFLOW.md','START_HERE.md','RECOVERY.md','SOURCES.md'])
-   assert.equal(read(file).replaceAll('\r','').trimEnd(),fs.readFileSync('workflow/'+file,'utf8').replaceAll('\r','').trimEnd())
- assert.ok(read('START.html').includes('<code>WD</code>'))
- assert.ok(read('WORKFLOW.md').includes('Start-Windows.cmd'))
- assert.ok(read('WORKFLOW.md').includes('node wrist.cjs simulate'))
+test('公开工作流使用同一份服务代码、清单和管理模板',()=>{
+ for(const f of ['google/Code.gs','google/appsscript.json','private/Private.gs'])assert.equal(read(f),fs.readFileSync(f,'utf8').replaceAll('\r',''))
+ assert.ok(read('README.md').includes('WD_DIRECT'))
 })
 test('Workflow 初始化拒绝目标格式错误、当前 Gmail 与预期不符、非空项目与重复运行',()=>{
  for(const mode of ['wrong','target','extra','empty','repeat']){
@@ -172,7 +156,42 @@ test('Workflow 独立来信需要明确开启再配对，撤销后恢复会话�
  assert.equal(a.call('resume',{resume:true},next).data.letters,false)
  assert.equal(a.call('letters',{mode:'latest',ref:'',segment:0},next).code,403)
 })
-test('Workflow 激活时二选一，全天模式跨 12 小时有效且不可续期，独立来信默认关闭',()=>{
+test('7 天或 30 天由本人选择，到期、缩短策略和主动撤销都会阻止旧会话',()=>{
+ for(const hours of [168,720]){
+   for(const reason of ['expired','short','locked']){
+     const a=freshAccount(owner+' '+target)
+     const method=hours===168?'activateMyBand7d':'activateMyBand30d'
+     assert.equal(a.call(method,{}).code,400)
+     a.editor[method]()
+     assert.equal(a.db.WD_SESSION_HOURS,String(hours))
+     assert.equal(a.out.length,0)
+     const t=a.pair(),deadline=a.now+hours*3600000
+     const resume=()=>a.call('resume',{resume:true},t)
+     assert.equal(resume().data.expires,deadline)
+     a.now=deadline-1;assert.equal(resume().data.expires,deadline)
+     if(reason==='expired')a.now++
+     if(reason==='short')a.db.WD_SESSION_HOURS='24'
+     if(reason==='locked')a.editor.lockMyBand()
+     assert.equal(resume().code,401)
+     a.db.WD_SESSION_HOURS='720'
+     assert.equal(resume().code,401)
+   }
+ }
+})
+test('旧 24 小时会话及异常时长不会因升级被延长',()=>{
+ const a=freshAccount(owner+' '+target)
+ a.editor.activateMyBand24h()
+ const t=a.pair(),old=JSON.parse(a.db['wd.session'])
+ delete old.hours;old.day=true;a.db['wd.session']=JSON.stringify(old)
+ a.db.WD_SESSION_HOURS='720'
+ assert.equal(a.call('resume',{resume:true},t).data.expires,old.expires)
+ a.db.WD_SESSION_HOURS='9999'
+ assert.equal(a.call('resume',{resume:true},t).code,401)
+ a.now+=61000
+ const next=a.pair()
+ assert.equal(a.call('resume',{resume:true},next).data.expires,a.now+1800000)
+})
+test('Workflow 兼容原有两项激活方式，全天模式跨 12 小时有效且不可续期，独立来信默认关闭',()=>{
  for(const day of [false,true]){
    const a=freshAccount(owner+' '+target)
    a.editor[day?'activateMyBand24h':'activateMyBand']()
@@ -188,16 +207,19 @@ test('Workflow 激活时二选一，全天模式跨 12 小时有效且不可续�
    if(day){assert.equal(resume().data.expires,end);a.now=end;assert.equal(resume().code,401)}
  }
 })
-test('Workflow 拒绝非部署链接及带参数的地址，独立地址使用不同的本地存储槽',()=>{
- const create=require('../workflow/wrist.cjs').inputs
- const url='https://script.google.com/macros/s/'+'Z'.repeat(48)+'/exec'
- for(const bad of [url.replace('/exec','/dev'),url+'?a=1',url.replace('https:','http:'),url.replace('.com/','.com.invalid/'),url+'#p',''])assert.throws(()=>create(bad))
- const ctx=vm.createContext({require,__dirname:process.cwd(),module:{exports:{}},process,console})
- ctx.require=name=>name==='node:fs'?{readFileSync:f=>z.readFile(require('path').relative(process.cwd(),f).replaceAll('\\','/'))}:require(name)
- vm.runInContext(read('wrist.cjs'),ctx)
- for(const u of [url,url.replace('Z','A')]){
-   const source=ctx.module.exports.inputs(u)
-   assert.equal(source,fs.readFileSync('client/index.ux','utf8').replace('__WD_ENDPOINT__',u).replace('__WD_SLOT__',digest(u).slice(0,16)))
-   assert.ok(source.includes(digest(u).slice(0,16)))
+test('共享 RPK 不使用个人构建参数，多个地址的存储槽由一次性关联分配',()=>{
+ const {broker,demoUrl}=require('../setup/server.cjs')
+ const service=broker(),call=(op,b)=>service.call(op,b,'local')
+ const slots=new Set()
+ for(const url of [demoUrl,demoUrl.replace('DEMO','NEXT')]){
+   const {device,code}=call('start',{start:true}).data
+   const {browser,match}=call('claim',{code}).data
+   call('agree',{token:device,match})
+   for(const bad of [url.replace('/exec','/dev'),url+'?a=1',url.replace('https:','http:'),url.replace('.com/','.com.invalid/'),url+'#p',''])assert.equal(call('offer',{token:browser,url:bad,confirmed:true}).code,400)
+   assert.equal(call('offer',{token:browser,url,confirmed:true}).code,200)
+   const record=call('poll',{token:device}).data
+   assert.equal(record.url,url)
+   slots.add(record.slot)
  }
+ assert.equal(slots.size,2)
 })

@@ -2,7 +2,7 @@
   "id": "org.wristdot.link",
   "name": "WristDOT Link",
   "version": "0.6.0",
-  "description": "只向本人核对的手环同步服务地址，开始前请在腕上DOT通用点接收配置。",
+  "description": "只向本人核对的手环同步服务地址，开始前请在「腕上DOT」点「接收配置」。",
   "author": "hanbinglei",
   "website": "https://github.com/hanbinglei/WristDOT",
   "api_level": 4,

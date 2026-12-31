@@ -21,7 +21,7 @@ export default function linkSetup(storage,connect,render,enter,now,schedule,clea
   function home(){
     stop()
     if(saved)show('known','已保存个人服务','部署末八位\n'+suffix(saved.url),'重设','进入 DOT')
-    else show('new','通用版 · 首次设置','连接 AstroBox\n打开同步插件','','接收配置')
+    else show('new','首次设置','连接 AstroBox\n打开同步插件','','接收配置')
   }
   function retry(){
     stop()

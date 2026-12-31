@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-Hans"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>腕上DOT · 关联手环</title><link rel="stylesheet" href="/page.css">
+</head><body>
+<header><strong><i></i>腕上DOT</strong><span id="env">设备关联</span></header>
+<main>
+<aside><small>首次设置</small><h1>关联你的手环</h1><p>把个人服务地址存到手环上。以后打开腕上DOT，就能直接联系自己的 DOT。</p>
+<ol><li aria-current="step">输入设备码</li><li>核对两端数字</li><li>发送个人服务地址</li><li>在手环上保存</li></ol>
+</aside>
+<section aria-live="polite">
+<div id="start">
+<h2>输入手环上的 6 位数字</h2>
+<p>先断开电脑，确认手机运动健康已连接手环。在腕上DOT点「获取设备码」。</p>
+<label for="code">设备码 · 5 分钟有效</label>
+<input id="code" inputmode="numeric" maxlength="7" autocomplete="off" placeholder="000 000">
+<button id="claim">下一步</button>
+</div>
+<div id="compare" hidden><h2>两边数字相同吗？</h2><p>请与手环上的核对码比较。只有完全相同，才在手环上点「一致」。</p><output id="match"></output><p>等待手环确认…</p></div>
+<div id="address" hidden><h2>填写个人服务地址</h2>
+<p>只使用自己在 Google Apps Script 部署的地址。配置服务会短暂接触这个地址，手环领取后清除，最长保留到本次设备码到期。</p>
+<label for="url">Google 网络应用网址</label>
+<input id="url" type="password" placeholder="https://script.google.com/…/exec" autocomplete="off" spellcheck="false">
+<p id="suffix"></p>
+<label class="check"><input id="agree" type="checkbox">我已与 Google 部署页面核对末八位</label>
+<button id="offer">发送到已核对的手环</button></div>
+<div id="sent" hidden><h2>最后一步在手环上</h2>
+<p>请在手环上核对部署编号末八位，再点「保存」。</p><output id="tail"></output>
+<p id="finish">看到「已保存个人服务」后，点「进入 DOT」，用本人的邮箱完成验证。</p></div>
+<div id="failed" hidden><h2>本次关联已停止</h2><p>如果地址已发出，请先查看手环。若手环还没有保存地址，请重新获取设备码。</p></div>
+<p id="error" role="alert"></p><button class="quiet" id="reset" hidden>取消关联</button>
+</section></main>
+<footer>设备码只用于首次配置。请勿在此输入邮箱密码、邮件验证码或蓝牙密钥。</footer>
+<script src="/page.js" defer></script></body></html>

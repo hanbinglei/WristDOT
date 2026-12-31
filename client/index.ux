@@ -117,6 +117,8 @@
   </div>
 </template>
 <script>
+import makeSetupPost from '../../setup-post.js'
+import linkSetup from '../../link.js'
 import createClient from '../../logic.js'
 import fetch from '@system.fetch'
 import storage from '@system.storage'
@@ -127,8 +129,16 @@ let app,releaseTimer,pressedAt
 export default {
   private: { held:-1, v:{typing:false,options:[],keys:[]} },
   onInit(){
-    const endpoint="__WD_ENDPOINT__"
-    const session=sessionStore(storage,'__WD_SLOT__',()=>Date.now(),(fn,ms)=>setTimeout(fn,ms),id=>clearTimeout(id))
+    this.setupLink(false)
+  },
+  setupLink(manage){
+    if(app)app.close()
+    app=null
+    const setup=linkSetup(storage,makeSetupPost("__WD_SETUP_ORIGIN__",o=>fetch.fetch(o)),v=>{this.v=v},(url,slot)=>this.openDot(url,slot),()=>Date.now(),(fn,ms)=>setTimeout(fn,ms),id=>clearTimeout(id),manage)
+    if(!app)app=setup
+  },
+  openDot(endpoint,slot){
+    const session=sessionStore(storage,slot,()=>Date.now(),(fn,ms)=>setTimeout(fn,ms),id=>clearTimeout(id))
     app=createClient(v=>{
       const prev=this.v
       if(!v.typing||!prev||prev.pad!==v.pad||prev.letters!==v.letters||prev.numbers!==v.numbers)this.release()
@@ -162,7 +172,7 @@ export default {
         prev.right=v.right
       }else{this.v=v;return}
       /*PREVIEW_PAD*/
-    },googleTransport(endpoint,opts=>fetch.fetch(opts),decodeGoogle),endpoint,()=>Date.now(),(fn,ms)=>setTimeout(fn,ms),id=>clearTimeout(id),session)
+    },googleTransport(endpoint,opts=>fetch.fetch(opts),decodeGoogle),endpoint,()=>Date.now(),(fn,ms)=>setTimeout(fn,ms),id=>clearTimeout(id),session,()=>this.setupLink(true))
   },
   onShow(){if(app)app.refresh()},
   onHide(){this.release();if(app&&app.hide)app.hide()},

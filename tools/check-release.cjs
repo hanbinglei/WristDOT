@@ -1,4 +1,4 @@
-// 只检查本次要发布的两份 ZIP 和独立下载件。校验内层包和实际构建产物一致。
+// 只检查插件版 ZIP 和独立下载件。校验内层包和实际构建产物一致。
 'use strict'
 const assert=require('node:assert/strict'),Zip=require('adm-zip'),fs=require('node:fs')
 const {app,plugin,prefix,verify}=require('./universal.cjs')
@@ -16,7 +16,8 @@ function scan(b){
   }
   return z
 }
-for(const f of [prefix+'-EN-ZH.zip',require('node:path').basename(require('./package.cjs').file)]){
+{
+  const f=prefix+'-EN-ZH.zip'
   const b=read(f)
   assert.equal(read(f+'.sha256').toString().trim(),hash(b)+'  '+f)
   const z=scan(b)
@@ -31,21 +32,19 @@ for(const f of [prefix+'-EN-ZH.zip',require('node:path').basename(require('./pac
       if(!ref.startsWith('https://')&&!ref.startsWith('#'))assert.ok(z.getEntry(ref),name+' -> '+ref)
     }
   }
-  if(f===prefix+'-EN-ZH.zip'){
-    const entries=z.readAsText('SHA256SUMS.txt').trim().split('\n')
-    assert.ok(entries.some(row=>row.endsWith('  PROMPT.txt')))
-    assert.equal(entries.length,z.getEntries().length-1)
-    for(const row of entries){
-      const [sum,name]=row.split('  ')
-      assert.equal(hash(z.readFile(name)),sum)
-    }
-    for(const n of [app,plugin])assert.deepEqual(z.readFile(n),read(n))
-    verify(z.readFile(app))
-    const abp=new Zip(z.readFile(plugin))
-    assert.deepEqual(abp.readFile('link.wasm'),fs.readFileSync('build/link.wasm'))
-    assert.equal(JSON.parse(abp.readAsText('manifest.json')).api_level,4)
-    for(const term of [app.slice(-4),plugin.slice(-4),'lockMyBand','activateMyBand','WD_DIRECT','/exec','Private.gs','SHA256SUMS.txt','不填网址','0 / 7'])
-      assert.ok(z.readAsText('README.md').includes(term),term)
+  const entries=z.readAsText('SHA256SUMS.txt').trim().split('\n')
+  assert.ok(entries.some(row=>row.endsWith('  PROMPT.txt')))
+  assert.equal(entries.length,z.getEntries().length-1)
+  for(const row of entries){
+    const [sum,name]=row.split('  ')
+    assert.equal(hash(z.readFile(name)),sum)
   }
+  for(const n of [app,plugin])assert.deepEqual(z.readFile(n),read(n))
+  verify(z.readFile(app))
+  const abp=new Zip(z.readFile(plugin))
+  assert.deepEqual(abp.readFile('link.wasm'),fs.readFileSync('build/link.wasm'))
+  assert.equal(JSON.parse(abp.readAsText('manifest.json')).api_level,4)
+  for(const term of [app.slice(-4),plugin.slice(-4),'lockMyBand','activateMyBand','WD_DIRECT','/exec','Private.gs','SHA256SUMS.txt','不填网址','0 / 7'])
+    assert.ok(z.readAsText('README.md').includes(term),term)
   console.log(f,z.getEntries().length,'files verified')
 }

@@ -1,4 +1,4 @@
-# Building the universal preview
+# Building the prebuilt preview
 
 [简体中文](BUILD.md) · [User setup](../workflow/README.en.md)
 
@@ -17,6 +17,6 @@ npm run package:universal
 node tools/check-release.cjs
 ```
 
-The preview builder creates and removes a temporary signing key. An independently rebuilt RPK may require a fresh installation. The universal app shares the personal client's keyboard, session handling, transport and Google scripts. It stores the deployment URL after setup.
+The preview builder creates and removes a temporary signing key. An independently rebuilt RPK may require a fresh installation. The prebuilt app uses the shared keyboard, session handling, transport and Google scripts. It stores the deployment URL after setup.
 
 Rust tests cover the API 4 plugin's message states. JavaScript integration tests use the API 5 reference implementation in companion/ and a mock host. Test Bluetooth messages, host permissions and reconnection on real hardware. Start by checking cancellation, expiry and mismatched codes without authorizing Gmail. Then follow the user guide for an optional live exchange.

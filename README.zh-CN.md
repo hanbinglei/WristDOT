@@ -2,70 +2,50 @@
 
 [English](README.md) · **简体中文**
 
-在小米手环 9 Pro 上用九键写一个问题，确认后发给自己的 DOT，再抬腕读回信。消息通过自己部署的 Google Apps Script 和 Gmail 往返。手机负责联网，配置完成后电脑可以关机。
+在小米手环 9 Pro 上用九键写一个问题，确认后发给自己的 DOT，再抬腕读回信。手机负责联网，设置完成后电脑可以关机。
 
-**[通用版 ZIP · 0.6.1 预览](https://github.com/hanbinglei/WristDOT/releases/download/v0.6.1-preview.1/WristDOT-0.6.1-preview.1-EN-ZH.zip)**　·　[个人编译版 ZIP · 0.5.14 R2](https://github.com/hanbinglei/WristDOT/releases/download/v0.6.1-preview.1/WristDOT-Workflow-0.5.14-Dot-R2-EN-ZH.zip)　·　[版本与校验](https://github.com/hanbinglei/WristDOT/releases/tag/v0.6.1-preview.1)
+**[下载腕上DOT 0.6.0 免编译 ZIP](https://github.com/hanbinglei/WristDOT/releases/download/v0.6.0-preview.1-en/WristDOT-0.6.0-preview.1-EN-ZH.zip)** · [版本与校验](https://github.com/hanbinglei/WristDOT/releases/tag/v0.6.0-preview.1-en) · [给 DOT 的提示词](workflow/PROMPT.txt)
+
+所有人安装同一个 RPK。包内含 WristDOT Link 插件、Google 脚本和中英文配置指引。每位佩戴者单独配置自己的 Gmail 和 DOT，无需编译。
 
 <p align="center">
   <img src="docs/home.png" width="28%" alt="腕上DOT 首页，可选的 DOT 来信入口已开启">
   <img src="docs/keys.png" width="28%" alt="按 5 和 3 输入进度">
   <img src="docs/reply.png" width="28%" alt="分屏阅读模拟回信">
 </p>
+<p align="center">离线演示画面 · 小米手环 9 Pro · 336 × 480</p>
 
-**通用预览版 0.6.1 / v42 与个人编译版 0.5.14 / v41** 已配对时直达首页，连接中可以输入。点「核对」交给个人服务检查，确认发送后约 25 秒自动查回信。熄屏暂停新查询，页面存活时保留输入最多 5 分钟。重新打开可点「查回信」。详见 [日常流程与统一验收清单](docs/DAILY.md)。
+## 首次使用
 
-<p align="center">早期版本离线演示 · 小米手环 9 Pro · 336 × 480</p>
+1. 下载上面的 ZIP，核对 SHA-256。把整包交给自己的 DOT，再贴入[中文提示词](workflow/PROMPT.txt)或[英文提示词](workflow/PROMPT.en.txt)。按包内的 RPK 和 Link 插件步骤操作，跳过旧说明中的其他下载选项。
+2. 让 DOT 引导安装和试连。**当前下载的 0.6.0 首次配置需要 AstroBox 和 WristDOT Link 插件。** 先确认设备支持，再考虑授权 Gmail。
+3. 在本人 Google 账号部署收发服务，把服务地址同步到手环，恢复手机运动健康连接。在手环输入本人 Gmail 收到的四位配对码。登录、授权和敏感信息由本人操作。
 
-## 开始使用
+> 请带我配置包内的腕上DOT 和 Link 插件。先在聊天里画出进度，每一步说明用途、权限和撤销方法，需要我操作时一次只告诉我一件事。
 
-把上方任选一个原始 ZIP 拖给自己的 Dot，复制包内 [PROMPT.txt](workflow/PROMPT.txt) 的全文，或直接发下面这句话。对话里就能看进度，首次登录、账号授权、核对地址和设备确认由本人完成。
+## 日常使用
 
-> 请先读包内 README.md，帮我配置腕上DOT。请在对话里画出进度，逐步讲解用途、风险和撤销方式，能代办的请代办，需要我操作时只说下一件事。
+**手环 → 手机 → 个人 Google Apps Script 服务 → Gmail → 自己的 DOT**
 
-| 选哪个包 | 安装与配置 | 验证范围 |
-| --- | --- | --- |
-| [通用版](universal/README.md) | 每人安装同一个 RPK，用包内的 AstroBox Link 插件把本人服务地址同步到手环。佩戴者免编译。 | 9 Pro 预览，面向 AstroBox API 4。已做编译和离线测试，首次使用先试连，真机互联待验证。 |
-| [个人编译版 R2](workflow/README.md) | Dot 协助在本机试编译、生成个人 RPK。需要 Node.js 和 npm。保留手动操作指引。 | 使用 0.5.14 客户端，适合插件不可用时。已有用户可继续使用原版。 |
-
-预览版使用临时签名，升级时可能需要重新安装和配对。卸载前请先锁定旧会话。
-
-两条路线都要求拥有专属邮箱的个人 DOT，ChatGPT 登录邮箱与 Gmail 或 Google Workspace 主地址一致，有权限创建匿名网络应用。每人独立部署、独立授权。Dot 如果只能读附件，会改为逐步指导。无法打开 ZIP 时，在本地解压，把 README.md 交给它。GitHub 自动生成的 Source code 供开发使用。
-
-## 手环上的操作
-
-| 想做什么 | 操作 |
-| --- | --- |
-| 用中文提问 | 点「问 DOT」。按 5、3 选「进度」。支持简拼、全拼和混拼，横滑换候选，上划选词。也能输入英文和数字。 |
-| 发出消息 | 点「核对」让个人服务检查草稿，确认内容后点一次「确认发送」。回执中断时查原消息，避免重复投递。 |
-| 等待回信 | 提交后约 25 秒开始自动查询，前台最多等 3 分钟。熄屏暂停，离开等待页后停止。点「立即刷新」可先查一次。 |
-| 读长回复 | 在「收件箱」打开原消息，上下滑动翻页。可选的「DOT 来信」还能查看指定 DOT 主动发来的提醒。 |
-| 配对一次用一天 | 在私人编辑器首次激活时选 `activateMyBand24h`。短时模式用 `activateMyBand`，有效期 30 分钟。只运行其中一个。 |
+点「问 DOT」输入中文、英文或数字。横滑切换候选，上划选词。核对草稿后点一次「确认发送」。在等待页，首次自动查询约在提交后 25 秒。回信时间取决于实际邮件往返。中断后从「收件箱」查原问题，避免重复发送。
 
 ## 隐私与兼容性
 
-- 每位使用者都要建立自己的服务。Google 授权包括读取整个邮箱及代表本人发信。脚本把目标固定为一个 DOT，独立来信默认关闭。网络应用以本人身份执行，公开入口可能被他人调用或消耗配额。请先阅读[权限与风险](SECURITY.md)。
-- 通用 RPK 不含个人地址。个人编译的 RPK 含私人服务地址，请留在自己设备上。手环丢失时尽快运行 `lockMyBand`。
-- 通用版标识为 `org.wristdot.link`，个人版标识为 `org.wristdot.band`。与其他标识的版本分开安装，旧配对不会自动迁移。当前版本针对 9 Pro 竖屏设计。手机系统、固件和锁屏状态会影响联网，iPhone 组合仍需实测。
-- 这是独立开发的实验项目。请在允许使用可穿戴设备通讯的场景中使用。客户端不采集语音，时间提示使用日本时间。
+- 需要具备邮箱的 DOT，ChatGPT 登录邮箱与授权的 Gmail 或 Workspace 主地址一致。单位政策需允许 Gmail 服务及匿名网络应用。
+- Google 授权范围包含整箱只读及代表本人发信。服务固定一个 DOT，独立来信默认关闭。公开入口可能被他人尝试调用、触发取码邮件或占用配额。请先阅读[权限与停用](SECURITY.md)。
+- 已发布的配置包支持 30 分钟或 24 小时配对。手环遗失时尽快在私人编辑器运行 `lockMyBand`。仅卸载应用不会停用服务。
+- 9 Pro 竖屏预览版。实际互联及邮件往返仍需在本人设备验证，尤其是 iPhone 和长时间锁屏。仅在允许通信的场合使用，客户端不采集声音。
 
-## 开发与验证
+## 开发中的 0.6.2
 
-推荐 Node.js 24。仓库根目录的构建依赖只有 adm-zip。以下命令会生成配置包，并使用虚构消息离线跑完配对、输入、等待、收信和撤销。
+设备码关联目前只完成本地演练，公共 HTTPS 站点尚未上线。目标是安装后关闭 AstroBox，首次用网页关联，之后手环直接连接本人的服务。新版客户端和脚本另支持 7 天或 30 天的可选会话。该流程尚未包含在上方 0.6.0 下载包内。
+
+开发者可用 Node.js 24 在仓库根目录执行以下命令。
 
 ```sh
 npm ci --ignore-scripts --no-audit --no-fund
 npm test
+npm run demo:offline
 ```
 
-只生成配置包可执行 `npm run package`。输出为 `dist/WristDOT-Workflow-0.5.14-Dot-R2-EN-ZH.zip` 和 SHA-256 校验文件。正式配置请解压到新的私人目录，避免将个人输出混入源码。
-
-| 目录 | 内容 |
-| --- | --- |
-| `universal/`、`companion-v4/` | [通用版构建](universal/BUILD.md)、同步页和 API 4 插件。companion/ 为 API 5 实验源代码，仅用于开发。 |
-| `client/` | Vela 页面、九键、词表、会话和通信。网址与存储槽在个人构建时替换。 |
-| `google/` | 公开部署的服务代码与最小项目清单。 |
-| `private/` | 仅供本人放入私人编辑稿的管理函数模板，正式部署中不包含这些函数。 |
-| `workflow/`、`engine/` | 收件方配置向导、离线演练和 Vela 编译依赖锁文件。 |
-| `tools/`、`tests/` | 词表生成、配置包构建和回归测试。 |
-
-拼音基础表由 `tools/pinyin.ps1` 调用 Windows ICU 对 GB2312 汉字逐字注音生成，另有本地多音字及词序调整。编译工具不随配置包分发，依赖版本及参考资料见[来源说明](workflow/SOURCES.md)。
+打开 `dist/WristDOT-0.6.2-Setup-Demo.html`，用模拟数据演练。参见[设备码站点和构建说明](setup/BUILD.md)、[实机验收清单](docs/DAILY.md)、[插件构建说明](universal/BUILD.md)与[参考资料](workflow/SOURCES.md)。

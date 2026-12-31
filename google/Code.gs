@@ -1,4 +1,4 @@
-// 腕上DOT 0.5.13 配套收发服务。首次激活后接受业务请求，入口为 doPost。
+// 腕上DOT 固定期限配对与收发服务。首次激活后接受业务请求，入口为 doPost。
 // 只由本人在私人项目编辑器运行 issuePairing_ 与 lockBand_。不要共享编辑器。
 function fingerprint_(s){
   return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8))
@@ -16,7 +16,9 @@ function config_(p){
   if(mode==='PAIR_ONLY')return {mode:mode,scope:fingerprint_('PAIR_ONLY')}
   need_(owner&&dot&&mode==='LIVE',403)
   const adapter=newMailbox_(owner,dot)
-  return {mode:mode,adapter:adapter,day:p.getProperty('WD_SESSION_HOURS')==='24',scope:fingerprint_(owner+'\n'+dot+'\n'+mode)}
+  const selected=p.getProperty('WD_SESSION_HOURS')
+  const hours=['24','168','720'].includes(selected)?Number(selected):0.5
+  return {mode:mode,adapter:adapter,hours:hours,scope:fingerprint_(owner+'\n'+dot+'\n'+mode)}
 }
 function withLock_(fn){
   const l=LockService.getScriptLock()
@@ -77,12 +79,13 @@ function startSession_(p,cfg){
   p.deleteProperty('wd.draft')
   const token=randomId_()+randomId_()
   // 期限由私人项目决定，已签发会话只到原截止时间，恢复时不续期。
-  const day=cfg.day===true
-  const expires=Date.now()+(day?86400000:1800000)
+  const hours=cfg.hours||0.5
+  const expires=Date.now()+hours*3600000
   const letters=directEnabled_(p,cfg)
-  write_(p,'wd.session',{scope:cfg.scope,hash:fingerprint_(token),expires:expires,letters:letters,day:day})
+  write_(p,'wd.session',{scope:cfg.scope,hash:fingerprint_(token),expires:expires,letters:letters,hours:hours})
   const result={token:token,target:'DOT',expires:expires,mode:cfg.mode,letters:letters}
-  if(day)result.day=true
+  if(hours===24)result.day=true
+  if(hours>24)result.hours=hours
   return result
 }
 function route_(input){
@@ -97,7 +100,9 @@ function route_(input){
     need_(auth&&auth.expires>Date.now()&&auth.scope===cfg.scope&&/^[a-f0-9]{64}$/.test(input.session)&&
       auth.hash===fingerprint_(input.session),401)
     if(op==='logout'){fields_(b,'logout');need_(b.logout===true);clearAccess_(p);return {locked:true}}
-    if(auth.day&&!cfg.day){
+    // 兼容旧会话。缩短策略立即拒绝原长会话，延长策略只对下次配对生效。
+    const issued=auth.hours||(auth.day?24:0.5)
+    if(![0.5,24,168,720].includes(issued)||issued>(cfg.hours||0.5)){
       p.deleteProperty('wd.session');p.deleteProperty('wd.draft')
       need_(false,401)
     }

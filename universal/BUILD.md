@@ -1,6 +1,6 @@
-# 通用版开发与验收
+# 免编译版开发与验收
 
-佩戴者直接下载原始 ZIP。下面是维护者的构建流程。0.6.1-preview.1 共用 0.5.14 的九键、会话、Google 传输和脚本。tools/universal.cjs 在临时目录生成独立应用，使用一次性自签名，清理临时签名，后续构建不能保证覆盖安装。
+佩戴者直接下载原始 ZIP。下面是维护者的构建流程。0.6.1-preview.1 使用共享的九键、会话、Google 传输和脚本。tools/universal.cjs 在临时目录生成独立应用，使用一次性自签名，清理临时签名，后续构建不能保证覆盖安装。
 
 Windows x64，PowerShell 7，Node.js 24，Rust 1.96 与 wasm32-wasip2。建议用无空格的英文目录，GNU 链接器在部分中文路径下可能失败，可把 CARGO_TARGET_DIR 指向独立的英文构建目录。首次构建需要联网获取锁定依赖。tools/build-link.ps1 下载并校验两份 [AstroBox WIT](https://github.com/AstralSightStudios/AstroBox-Plugin-WIT/tree/571123672aa40ac2e22202872b7f191dd94c6675) 接口文件，已缓存可复用。依赖更新时重新核对 companion-v4/NOTICES.txt。
 

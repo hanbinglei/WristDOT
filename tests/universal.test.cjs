@@ -30,15 +30,17 @@ function environment(){
  return {p,call,link,hello,offer,addr,ack,db,storage,sent,received,requests,registrations,
    advance:ms=>{now+=ms},subscribe:f=>{notify=f},timers}
 }
-test('通用版与个人版包名隔离，插件只使用设备与互联权限',()=>{
- assert.notEqual(pkg,require('../client/manifest.json').package)
+test('免编译版沿用同一包名，插件只使用设备与互联权限',()=>{
+ assert.equal(JSON.parse(files['manifest.json']).name,'腕上DOT')
+ assert.equal(require('../client/manifest.json').name,'腕上DOT')
+ assert.equal(pkg,require('../client/manifest.json').package)
  assert.doesNotMatch(files['pages/index/index.ux'],/__WD_|https:\/\//)
  const manifest=JSON.parse(abp.readAsText('manifest.json'))
  assert.equal(manifest.api_level,5)
  for(const name of [manifest.entry,manifest.web_entry,manifest.icon])assert.ok(abp.getEntry(name))
  assert.deepEqual(manifest.permissions,['device','register_interconnect_recv','interconnect'])
 })
-test('打包的插件页面 → 脚本 → 通用手环页 → 匹配回执 → 重开进入取码，首次请求仅送往确认地址',async()=>{
+test('打包的插件页面 → 脚本 → 免编译手环页 → 匹配回执 → 重开进入取码，首次请求仅送往确认地址',async()=>{
  const x=environment(),controls={},session='mock-session'
  let connect
  const parent={postMessage:m=>assert.equal(m.type,'ready')}
@@ -120,7 +122,7 @@ test('重设前保留原配置，确认后清空本地会话且不外发',()=>{
  x.p.left();x.p.right();assert.equal(x.db[k],'');assert.equal(x.db['wd.link.v1'],'')
  assert.equal(x.requests.length,0)
 })
-test('同一通用客户端走完原有模拟邮箱全流程，包含重开和撤销',()=>{
+test('同一免编译客户端走完原有模拟邮箱全流程，包含重开和撤销',()=>{
  const rehearse=require('../workflow/rehearsal.cjs')
  const read=f=>f.startsWith('template/')?Buffer.from(files[f.slice(9)]):fs.readFileSync(f)
  // 使用同一个已核对配置启动客户端，不改动原演练脚本或服务。
