@@ -78,13 +78,13 @@ function broker(now=Date.now){
   }
   return {call,prune,size:()=>codes.size}
 }
-function server(origin,service=broker()){
+function server(origin,service=broker(),temporary=null){
   const publicHost=origin&&new URL(origin)
   if(origin&&(!/^https:\/\/[a-z0-9.-]+$/.test(origin)||publicHost.origin!==origin))throw Error('需要独立的 HTTPS 站点')
   const web={
     '/':['text/html','index.html'],'/page.js':['text/javascript','page.js'],'/page.css':['text/css','page.css']
   }
-  if(!publicHost)Object.assign(web,{
+  if(!publicHost&&!temporary)Object.assign(web,{
     '/demo':['text/html','demo.html'],'/device.js':['text/javascript','device.js'],'/demo.js':['text/javascript','demo.js']
   })
   const app=http.createServer({requestTimeout:10000,headersTimeout:8000},async(req,res)=>{
@@ -96,23 +96,27 @@ function server(origin,service=broker()){
     }
     try{
       // 对外运行时仅信任本机反代覆盖写入的单个来源地址，禁止把此监听端口暴露给外部。
-      const host=publicHost?publicHost.host:'127.0.0.1:'+app.address().port
-      const ip=publicHost?req.headers['x-real-ip']:req.socket.remoteAddress
+      const host=publicHost?(temporary?temporary.host:publicHost.host):'127.0.0.1:'+app.address().port
+      const ip=temporary?'127.0.0.1':publicHost?req.headers['x-real-ip']:req.socket.remoteAddress
       if(req.headers.host!==host||!isIP(ip||''))return send(403,{})
+      if(temporary&&publicHost&&!['/v1/start','/v1/poll','/v1/agree','/v1/cancel'].includes(req.url))return send(404,{})
+      if(temporary&&!publicHost&&req.method==='GET'&&req.url==='/')return send(200,temporary.page,'text/html')
       if(req.method==='GET'&&Object.hasOwn(web,req.url)){
         const [mime,file]=web[req.url]
         return send(200,fs.readFileSync(path.join(__dirname,file)),mime)
       }
       const route=/^\/v1\/(start|claim|poll|agree|state|offer|cancel)$/.exec(req.url)
       if(req.method!=='POST'||!route)return send(404,{})
-      if(['claim','offer','state'].includes(route[1])&&req.headers.origin!==(origin||'http://'+host))return send(403,{})
+      if(temporary&&!publicHost&&!['claim','offer','state','cancel'].includes(route[1]))return send(404,{})
+      if((temporary&&!publicHost||['claim','offer','state'].includes(route[1]))&&req.headers.origin!==(origin||'http://'+host))return send(403,{})
       if(!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type']||''))return send(415,{})
       let raw=''
       req.setEncoding('utf8')
       for await(const part of req){raw+=part;if(raw.length>512)return send(413,{})}
       const body=JSON.parse(raw)
-      if(!publicHost&&route[1]==='offer'&&body.url!==demoUrl)return send(400,{})
+      if(!publicHost&&!temporary&&route[1]==='offer'&&body.url!==demoUrl)return send(400,{})
       const {code,data}=service.call(route[1],body,ip)
+      if(temporary&&publicHost&&data.phase==='receive')res.once('finish',temporary.finish)
       send(code,data)
     }catch{if(!res.headersSent)send(400,{})}
   })

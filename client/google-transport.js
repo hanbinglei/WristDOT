@@ -1,4 +1,4 @@
-// Apps Script 不提供普通入站请求头，短效会话只放入 HTTPS POST 正文。
+// Apps Script 不提供普通入站请求头，会话和设备凭证只放入 HTTPS POST 正文。
 export default function googleTransport(endpoint,request,decode){
   function transport(o){
     const op=o.url.split('/').pop()

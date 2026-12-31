@@ -1,7 +1,9 @@
 // 与日常 Google 请求使用不同的入口，只有配置页引用此模块。
-export default function makeSetupPost(origin,request){
-  return (op,body,done,fail)=>{
-    if(origin==='https://setup.invalid'||['start','poll','agree','cancel'].indexOf(op)<0)return fail(0)
+export default function makeSetupPost(origin,request,relay){
+  const temporary=origin==='temporary'
+  if(temporary)origin=''
+  const post=(op,body,done,fail)=>{
+    if(!origin||origin==='https://setup.invalid'||['start','poll','agree','cancel'].indexOf(op)<0)return fail(0)
     let complete=false
     function error(code){
       if(complete)return
@@ -19,4 +21,12 @@ export default function makeSetupPost(origin,request){
         complete=true;done(value)
       }})
   }
+  if(temporary&&relay)post.useRelay=()=>{origin=relay}
+  if(temporary)post.setSite=label=>{
+    origin=''
+    if(typeof label!=='string'||!/^[a-z0-9][a-z0-9-]{0,61}[a-z0-9]$/.test(label)||label.indexOf('--')!==-1)return false
+    origin='https://'+label+'.trycloudflare.com'
+    return true
+  }
+  return post
 }

@@ -1,7 +1,7 @@
 // 无需 npm 的模拟验收。没有网络、真实授权或硬件。只对 ZIP 内的两个脚本副本和虚构邮箱操作。
 'use strict'
 const vm=require('node:vm'),assert=require('node:assert/strict'),crypto=require('node:crypto')
-module.exports=function rehearse(read,inputs){
+module.exports=function rehearse(read,inputs,permanent=false){
   const b64=v=>Buffer.from(v).toString('base64url')
   const decode=v=>Buffer.from(v,'base64url').toString()
   const owner=['local','example.invalid'].join('@'),dot=['demo','dotmail.com'].join('@')
@@ -66,12 +66,21 @@ module.exports=function rehearse(read,inputs){
   const script=inputs(endpoint).split('<script>')[1].split('</script>')[0].replace(/^import .*$/gm,'').replace('export default','globalThis.page=')
   vm.runInContext(script,ui)
   const p=ui.page
-  p.onInit();p.onShow();assert.equal(p.v.options[0],'获取配对码');p.choose(0)
+  p.onInit();p.onShow();assert.equal(p.v.options[0],'获取配对码')
+  if(permanent){
+    p.choose(1);assert.equal(p.v.right,'我已了解');now+=900;p.right()
+    assert.equal(p.v.right,'永久信任');now+=900;p.right()
+    assert.match(p.v.hint,/永久信任/)
+  }else p.choose(0)
   assert.match(pin,/^\d{4}$/)
   for(const digit of pin)p.key(p.v.keys.indexOf(digit))
   p.done();assert.equal(p.v.primary,true)
   const start=now
-  assert.equal(JSON.parse(Object.values(db)[0]).expires,start+86400000)
+  const registration=JSON.parse(Object.values(db)[0]).device
+  assert.match(registration,/^[a-f0-9]{64}$/)
+  assert.ok(!JSON.stringify(props).includes(registration))
+  if(permanent)assert.match(JSON.parse(Object.values(db)[0]).trust,/^[a-f0-9]{64}$/)
+  else assert.equal(JSON.parse(Object.values(db)[0]).expires,start+86400000)
   p.ask();p.group(3);p.group(1);p.choose([p.v.pick0,p.v.pick1,p.v.pick2].indexOf('进度'));p.done()
   assert.equal(p.v.body,'进度');assert.equal(p.v.right,'');assert.equal(deliveries,0)
   now+=800
@@ -86,10 +95,13 @@ module.exports=function rehearse(read,inputs){
   assert.ok(first);timers.delete(first[0]);now+=25000;first[0]()
   assert.equal(p.v.body,'模拟回信');p.onHide();p.onShow();assert.equal(p.v.body,'模拟回信')
   assert.equal(deliveries,1);assert.doesNotMatch(JSON.stringify(db),/进度|模拟回信/)
-  p.onDestroy();now=start+12*3600000;p.onInit();assert.equal(p.v.primary,true)
-  assert.equal(JSON.parse(Object.values(db)[0]).expires,start+86400000)
+  p.onDestroy();now=start+(permanent?400*24:12)*3600000;p.onInit();assert.equal(p.v.primary,true)
+  if(permanent)assert.match(JSON.parse(Object.values(db)[0]).trust,/^[a-f0-9]{64}$/)
+  else assert.equal(JSON.parse(Object.values(db)[0]).expires,start+86400000)
+  assert.equal(JSON.parse(Object.values(db)[0]).device,registration)
   editor.lockMyBand();p.onDestroy();p.onInit();assert.equal(p.v.primary,false)
   p.onDestroy();assert.equal(timers.size,0)
   assert.deepEqual(ops,['requestPin','claimPin','draft','confirm','status','resume','resume'])
+  if(permanent)return console.log('永久信任离线演练通过 · 邮箱码、核对、收发、400 天后重开、远程锁定。真实发信 0。')
   console.log('离线演练通过 · 模拟激活、配对、九键输入、确认、25 秒首查、原线程回信、亮屏、全天配对跨 12 小时重开与撤销。真实发信 0。')
 }

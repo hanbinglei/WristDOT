@@ -5,12 +5,20 @@ const crypto=require('node:crypto'),Zip=require('adm-zip'),assert=require('node:
 const version='0.6.1-preview.1',pkg='org.wristdot.link'
 const read=f=>fs.readFileSync(f,'utf8').replace(/\r/g,'')
 const sha=b=>crypto.createHash('sha256').update(b).digest('hex')
-function source(setupOrigin){
+function source(setupOrigin,relay=''){
   const data=JSON.parse(read('client/manifest.json'))
   assert.equal(data.package,pkg)
   let ux=read('client/index.ux')
   if(setupOrigin){
+    if(setupOrigin==='temporary')Object.assign(data,{versionCode:46,versionName:'0.6.5'})
     ux=ux.replace('__WD_SETUP_ORIGIN__',()=>setupOrigin)
+    // 仅在明确指定维护者地址的构建中显示六位码入口，普通预览包不读取外部配置。
+    if(relay){
+      assert.ok(setupOrigin==='temporary'&&/^https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(relay)&&new URL(relay).origin===relay)
+      assert.ok(!/\.(trycloudflare\.com|invalid|local|localhost)$/.test(relay))
+      ux=ux.replace('makeSetupPost("temporary",o=>fetch.fetch(o))','makeSetupPost("temporary",o=>fetch.fetch(o),'+JSON.stringify(relay)+')')
+      assert.ok(ux.includes(JSON.stringify(relay)))
+    }
   }else{
     // 兼容早期的免编译包，插件只在这一版打入。
     Object.assign(data,{versionCode:42,versionName:'0.6.1'})
@@ -80,7 +88,23 @@ function verify(bytes){
   for(const term of ['wd.link.v1','wd.hello','wd.offer','wd.saved','system.interconnect','requestPin','claimPin','WD3START'])
     assert.ok(jsc.includes(term),term)
 }
-function build(inputs=source(),validate=verify){
+function checkSigner(raw){
+  const pin=read('tools/release-cert.sha256').trim()
+  assert.match(pin,/^[a-f0-9]{64}$/)
+  // 核对工具链实际输出的内层签名证书与外层 RPK，拒绝临时证书。
+  const certBlock=new Zip(raw).readFile('META-INF/CERT')
+  assert.ok(certBlock&&certBlock.length<65536)
+  const der=Buffer.from([0x30,0x82])
+  for(let i=certBlock.indexOf(der);i>=0;i=certBlock.indexOf(der,i+2)){
+    let cert
+    try{cert=new crypto.X509Certificate(certBlock.subarray(i))}catch{continue}
+    if(sha(cert.raw)!==pin)continue
+    assert.ok(cert.verify(cert.publicKey)&&raw.includes(cert.raw),'发布证书不一致')
+    return pin
+  }
+  throw Error('安装包签名与维护者指纹不符')
+}
+function build(inputs=source(),validate=verify,release=false){
   const modules=path.dirname(path.dirname(require.resolve('aiot-toolkit/package.json')))
   for(const [name,v] of Object.entries(JSON.parse(read('engine/package.json')).devDependencies))
     assert.equal(JSON.parse(read(path.join(modules,name,'package.json'))).version,v)
@@ -95,8 +119,9 @@ function build(inputs=source(),validate=verify){
     fs.writeFileSync(path.join(dir,'package.json'),read('engine/package.json'))
     const sign=path.join(dir,'sign','release')
     fs.mkdirSync(sign,{recursive:true})
-    // 预览版只用本次构建的临时签名，后续构建不保证能覆盖升级。
-    cp.execFileSync('pwsh',['-NoProfile','-NonInteractive','-File',path.resolve('tools/preview-key.ps1')],{cwd:sign,windowsHide:true})
+    // 发布构建失败时禁止退回临时证书。旧版回归只用临时签名。
+    const action=release?[path.resolve('tools/release-key.ps1'),'-Action','Build']:[path.resolve('tools/preview-key.ps1')]
+    cp.execFileSync('pwsh',['-NoProfile','-NonInteractive','-File',...action],{cwd:sign,windowsHide:true})
     fs.symlinkSync(modules,link,'junction');linked=true
     const r=cp.spawnSync(process.execPath,[path.join(modules,'aiot-toolkit/lib/bin.js'),'release','--enable-jsc','--enable-protobuf'],{
       cwd:dir,env:{...process.env,HOME:dir,USERPROFILE:dir,CI:'true',NODE_ENV:'production'},encoding:'utf8',windowsHide:true,timeout:150000})
@@ -104,6 +129,7 @@ function build(inputs=source(),validate=verify){
     const out=path.join(dir,'dist'),results=fs.readdirSync(out).filter(x=>x.endsWith('.rpk'))
     assert.equal(results.length,1)
     const raw=fs.readFileSync(path.join(out,results[0]))
+    if(release)checkSigner(raw)
     validate(raw);return raw
   }finally{
     if(linked)fs.unlinkSync(link)
@@ -138,4 +164,4 @@ if(require.main===module){
   else if(mode==='pack')pack(fs.readFileSync(path.join('dist',app)))
   else throw Error('Use build or pack')
 }
-module.exports={build,audit,source,companion,archive,verify,pack,app,plugin,prefix}
+module.exports={build,checkSigner,audit,source,companion,archive,verify,pack,app,plugin,prefix}

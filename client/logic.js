@@ -7,6 +7,7 @@ export default function createClient(render,request,origin,now,schedule,clear,se
   let connecting=false,connectionId=0,connectionTimer=null,afterConnect=null
   let pausedUntil=0,cardView=null,wakeUntil=0
   let bookmark=null,returnKeys=null,checkingDraft=false
+  let trust='',trustReady=0
   let ticket=null,shortPin=false,nextPinAt=0
   // 从本地提交时刻计算首次查询的等待时间。
   const firstDelay=25000
@@ -44,30 +45,31 @@ export default function createClient(render,request,origin,now,schedule,clear,se
     const segment=turn&&job.segments>1?(job.segment+1)+'/'+job.segments+'段 ':''
     cardView={recent:bookmark&&bookmark.version?'继续读':bookmark||lastSent?'查回信':'看进度',waitCard:waitCard,title:title,line:line,body:body,options:items,left:left,right:right,menu:!!items.length,
       turn:turn,lastArticle:!!article&&!turn,pageCount:turn?segment+(part+1)+'/'+parts.length+'页 ›':'',
-      optionStyle:name==='start'&&google?'getPin':'option',rightStyle:name==='start'&&google?'fallback':'right',
+      optionStyle:name==='start'&&google&&ticket?'getPin':'option',rightStyle:name==='start'&&google?'fallback':'right',
       primary:name==='home',progressStyle:lettersAllowed?'shortcut':'mailDoor',lettersEntry:name==='home'&&lettersAllowed,otherMenu:!!items.length&&name!=='home',article:!!article,card:!items.length&&!waitCard&&!article,typing:false,keys:[],badge:demo?'离线演示':'个人 DOT'}
     if(!hidden)render(cardView)
   }
   function logout(){
-    const old=bearer
+    const old=trust||bearer
     forget()
     if(!google||!old)return home()
     view('wait','正在退出','正在清除当前手环','正在撤销服务端会话',[],'','')
     const tag=serial
-    const fail=()=>{if(tag===serial)view('error','退出未确认','重开可能仍可用','请在电脑端锁定\n或等待会话到期',[],'首页','')}
+    const fail=()=>{if(tag===serial)view('error','退出未确认','重开可能仍可用','请在私人项目中\n运行锁定操作',[],'首页','')}
     timer=schedule(fail,18000)
     try{request({url:origin+'/wrist/logout',header:{Authorization:'Bearer '+old},method:'POST',data:'{"logout":true}',
       success:r=>{if(tag===serial){if(r.code===401||r.code===200&&r.data&&r.data.locked)home();else fail()}},fail:fail})}catch(e){fail()}
   }
-  function forget(){disconnect();disarm();lastSent=null;recentSends=[];lettersAllowed=false;serverExpires=0;ticket=null;shortPin=false;bookmark=null;returnKeys=null;pending='';verified=false;pairOnly=false;bearer='';expires=0;if(session)session.drop()}
+  function forget(){disconnect();disarm();trust='';lastSent=null;recentSends=[];lettersAllowed=false;serverExpires=0;ticket=null;shortPin=false;bookmark=null;returnKeys=null;pending='';verified=false;pairOnly=false;bearer='';expires=0;if(session)session.drop()}
   function home(){
     pausedUntil=0;returnKeys=null;checkingDraft=false
     draft='';parent='';parentVersion='';changedId='';job=null;position=0;pin='';reminder='';original='';parts=[]
     if(!bearer||now()>=expires){
+      if(google&&trust)return renewTrusted()
       if(bearer)forget()
       if(google){
         if(ticket&&ticket.expires<=now())forget()
-        return view('start','腕上DOT',ticket?'配对码在 Gmail 中':'尚未配对','',[ticket?'继续输入 4 位码':'获取配对码'],ticket?'再取码':manage?'服务':'','电脑配对码')
+        return view('start','腕上DOT',ticket?(ticket.permanent?'永久信任 · 邮箱验证':'配对码在 Gmail 中'):registeredDevice()?'已登记 · 待配对':'尚未配对','',ticket?['继续输入 4 位码']:['获取配对码','信任设置'],ticket?'再取码':manage?'服务':'','电脑配对码')
       }
       return view('start','腕上DOT',demo?'离线演示':'尚未配对',demo?'用示例消息\n体验收发流程':'在电脑上获取\n一次性配对码',[], '',demo?'进入演示':'输入配对码')
     }
@@ -80,10 +82,10 @@ export default function createClient(render,request,origin,now,schedule,clear,se
     const options=['稍后提醒']
     if(manage)options.push('个人服务')
     options.push('退出配对')
-    view('settings','设置',verified?'已配对':connecting?'正在连接':'连接中断','',options,'首页',verified?'':'重新连接')
+    view('settings','设置',verified?(trust?'永久信任':'已配对'):connecting?'正在连接':'连接中断','',options,'首页',verified?'':'重新连接')
   }
   function logoutCheck(){
-    view('logoutCheck','退出配对吗','退出后需重新配对','用系统返回关闭\n可保留配对',[],'取消','确认退出')
+    view('logoutCheck','退出配对吗','退出后需重新配对',trust?'将撤销永久信任\n保留服务地址':'用系统返回关闭\n可保留配对',[],'取消','确认退出')
   }
   function expired(){if(!bearer||now()>=expires){home();return true}return false}
   function trouble(reason){
@@ -180,6 +182,12 @@ export default function createClient(render,request,origin,now,schedule,clear,se
       request({url:origin+'/wrist/'+path,header:header,method:'POST',responseType:'text',data:JSON.stringify(body),
         fail:e=>receive(()=>fail(e)),success:r=>receive(()=>{
           if(wrist&&r.code!==200){
+            if(r.code===412){
+              if(session&&session.clearDevice)session.clearDevice()
+              forget()
+              return view('error','需要登记设备','取码权限未确认','在私人项目运行\n电脑配对\n或开启首次登记',[],'首页','')
+            }
+            if(body.permanent&&(r.code===400||r.code===403))return view('error','永久信任','服务未启用或已锁定','请核对服务版本\n和私人项目设置',[],'首页','')
             if(path==='claimPin'&&r.code===401)return view('retryPin','配对码有误','累计错 3 次暂停','输入本次取码\n邮件中的数字',[],'首页','重新输入')
             if(r.code===403||r.code===409){
               forget()
@@ -258,6 +266,35 @@ export default function createClient(render,request,origin,now,schedule,clear,se
       method:'POST',responseType:'text',data:'{"resume":true}',success:finish,fail:()=>finish(null)})}
     catch(e){finish(null)}
   }
+  // 仅在重开或短会话到期时使用设备凭证，正常读写只带短期令牌。
+  function renewTrusted(){
+    disconnect();disarm();bearer='';expires=0;serverExpires=0;verified=false;lettersAllowed=false
+    if(hidden)return view('trustRetry','永久信任','等待恢复','亮屏后继续',[],'退出','重试')
+    view('trustRenew','永久信任','正在核验设备','请保持手机联网',[],'','')
+    const n=serial,start=now()
+    function fail(){
+      if(n===serial)view('trustRetry','永久信任','连接未确认','请检查手机网络\n凭证已保留',[],'退出','重试')
+    }
+    timer=schedule(fail,18000)
+    try{request({url:origin+'/wrist/resume',header:{Authorization:'Bearer '+trust,'Content-Type':'application/json'},
+      method:'POST',responseType:'text',data:'{"trust":true}',fail:fail,success:r=>{
+        if(n!==serial)return
+        if(r&&r.code===401){forget();return home()}
+        const d=r&&r.data
+        if(!r||r.code!==200||!d||d.mode!=='LIVE'||d.target!=='DOT'||typeof d.token!=='string'||d.token===trust||
+          !/^[a-f0-9]{64}$/.test(d.token)||typeof d.expires!=='number'||!(d.expires>now()&&d.expires<=start+86460000))return fail()
+        bearer=d.token;expires=Math.min(d.expires,start+86400000);serverExpires=d.expires>expires?d.expires:0
+        pairOnly=false;verified=true;lettersAllowed=d.letters===true;armExpiry();home()
+      }})}catch(e){fail()}
+  }
+  function trustNotice(){
+    trustReady=now()+800
+    view('trustNotice','信任设置','请先了解风险','持有手环的人\n可一直读信和提问\n遗失请立即锁定',[],'取消','我已了解')
+  }
+  function trustChoice(){
+    trustReady=now()+800
+    view('trustChoice','选择期限','仅限本人手环','永久信任不设期限\n退出配对可撤销\n选定后发邮箱码',[],'原期限','永久信任')
+  }
   function wristKeys(){
     if(ticket&&ticket.expires>now()){shortPin=true;return openKeys(true)}
     forget()
@@ -272,13 +309,20 @@ export default function createClient(render,request,origin,now,schedule,clear,se
     const tag=serial
     timer=schedule(()=>{if(tag===serial)pinWait()},Math.min(remaining,1000))
   }
-  function requestPin(again){
+  function registeredDevice(){return google&&session&&session.device?session.device():''}
+  function requestPin(again,permanent){
     if(ticket&&!again)return wristKeys()
     if(ticket&&ticket.expires<=now())return home()
     if(nextPinAt>now()&&nextPinAt-now()<=60000)return pinWait()
-    call('requestPin',ticket?{confirmed:true,ticket:ticket.ticket}:{confirmed:true},r=>{
+    const requestBody=ticket?{confirmed:true,ticket:ticket.ticket}:{confirmed:true}
+    permanent=ticket?ticket.permanent===true:permanent===true
+    if(registeredDevice())requestBody.device=registeredDevice()
+    if(permanent)requestBody.permanent=true
+    call('requestPin',requestBody,r=>{
+      if((r.permanent===true)!==permanent)return trouble('请核对服务版本')
       if(typeof r.ticket!=='string'||!/^[0-9a-f]{64}$/.test(r.ticket)||typeof r.expires!=='number'||!(r.expires>now()))return trouble('申请未确认')
       ticket={ticket:r.ticket,expires:Math.min(r.expires,now()+180000),target:'DOT'}
+      if(permanent)ticket.permanent=true
       nextPinAt=ticket.expires-120000
       if(session)session.save(ticket)
       wristKeys()
@@ -286,10 +330,14 @@ export default function createClient(render,request,origin,now,schedule,clear,se
   }
   function pair(){
     if(shortPin&&(!ticket||ticket.expires<=now()))return wristKeys()
+    const permanent=shortPin&&ticket.permanent===true
     const body=shortPin?{ticket:ticket.ticket,pin:pin}:{pin:pin}
+    if(shortPin&&registeredDevice())body.device=registeredDevice()
+    if(permanent)body.permanent=true
     pin=''
     const started=now()
     call(shortPin?'claimPin':'pair',body,r=>{
+      if(r.device!==undefined&&(typeof r.device!=='string'||!/^[a-f0-9]{64}$/.test(r.device)||r.device===r.token||r.device===r.trust))return trouble('登记信息无效')
       if(!r.token||r.target!=='DOT'||!(r.expires>now()))return trouble('配对未完成')
       if(google&&(!/^[a-f0-9]{64}$/.test(r.token)||['PAIR_ONLY','LIVE'].indexOf(r.mode)<0))return trouble('配对信息无效')
       pairOnly=r.mode==='PAIR_ONLY'
@@ -299,6 +347,10 @@ export default function createClient(render,request,origin,now,schedule,clear,se
       if(google&&[0.5,24,168,720].indexOf(hours)<0)return trouble('配对时长无效')
       const lifetime=r.mode==='LIVE'?hours*3600000:1800000
       if(google&&(typeof r.expires!=='number'||r.expires>started+lifetime+60000))return trouble('请核对手环时间')
+      if(permanent){
+        if(!google||!session||r.mode!=='LIVE'||hours!==24||typeof r.trust!=='string'||!/^[a-f0-9]{64}$/.test(r.trust)||r.token===r.trust)return trouble('信任未确认')
+        trust=r.trust
+      }else if(r.trust!==undefined)return trouble('信任状态不符')
       ticket=null;shortPin=false;bearer=r.token;expires=google?Math.min(r.expires,started+lifetime):r.expires;verified=true;pin=''
       serverExpires=expires<r.expires?r.expires:0
       armExpiry()
@@ -309,7 +361,7 @@ export default function createClient(render,request,origin,now,schedule,clear,se
           if(check!==serial)return
           if(!ok){forget();return trouble('配对保存失败\n请在电脑端锁定')}
           home()
-        })
+        },r.device)
       }
       if(session)session.save(r)
       home()
@@ -337,9 +389,10 @@ export default function createClient(render,request,origin,now,schedule,clear,se
       timer=schedule(()=>{if(check===serial)showConfirm()},750)
     })
   }
-  function savePending(done){
-    const record={target:'DOT',expires:expires,token:bearer}
-    if(serverExpires)record.serverExpires=serverExpires
+  function savePending(done,device){
+    const record=trust?{target:'DOT',trust:trust}:{target:'DOT',expires:expires,token:bearer}
+    if(device)record.device=device
+    if(!trust&&serverExpires)record.serverExpires=serverExpires
     if(pending)record.pending=pending
     else if(lastSent)record.recent=lastSent.id
     session.save(record,done)
@@ -486,6 +539,7 @@ export default function createClient(render,request,origin,now,schedule,clear,se
   function refresh(){
     const wasHidden=hidden
     hidden=false
+    if(trust&&!bearer&&wasHidden&&page==='trustRetry')return renewTrusted()
     if(bearer&&now()>=expires)return home()
     if(!pausedUntil){
       if(wasHidden&&cardView)render(cardView)
@@ -711,7 +765,7 @@ export default function createClient(render,request,origin,now,schedule,clear,se
   const pinKeys=['1','2','3','4','5','6','7','8','9','退格','0','完成']
   function pinView(){
     page='pin'
-    render({typing:true,portrait:true,menu:false,card:false,typed:pin.replace(/./g,'•')||'配对',hint:shortPin?'邮箱 4 位码 · 3 分钟':'请输入 8 位配对码',
+    render({typing:true,portrait:true,menu:false,card:false,typed:pin.replace(/./g,'•')||'配对',hint:shortPin?(ticket&&ticket.permanent?'永久信任 · 邮箱 4 位码':'邮箱 4 位码 · 3 分钟'):'请输入 8 位配对码',
       keys:pinKeys,options:[],hasText:true,numbers:true,letters:false,normal:false,pinPad:true})
   }
   function key(i){
@@ -732,12 +786,14 @@ export default function createClient(render,request,origin,now,schedule,clear,se
       if(items[i]==='上一段')return readLetter('part',job.segment-1,true)
       return readLetter(items[i]==='更早一封'?'older':'latest',0)
     }
+    if(google&&page==='start'&&i===1&&!ticket)return trustNotice()
     if(google&&page==='start'&&i===0)return requestPin()
     if(page==='home'){
       if(!i)return compose()
       if(i===1)return recent()
     }
     if(page==='settings'){
+      if(items[i]==='个人服务'&&trust)return view('trustManage','个人服务','当前为永久信任','更换服务前\n请先退出配对\n撤销本机信任',[],'取消','退出配对')
       if(items[i]==='个人服务')return manage()
       if(items[i]==='退出配对')return logoutCheck()
       return view('remind','稍后提醒','请 DOT 发邮件提醒','',['5 分钟后','15 分钟后','30 分钟后'],'首页','')
@@ -772,6 +828,7 @@ export default function createClient(render,request,origin,now,schedule,clear,se
     if(page==='start'||page==='home'||page==='paired')return false
     if(page==='recovery')return false
     if(page==='watch'){show(job);return true}
+    if(page==='trustRetry'||page==='trustRenew')return false
     if(page==='saving')return true
     if(page==='connect'){if(checkingDraft)review(draft);else home();return true}
     if(page==='discard'||page==='restoreDraft'){
@@ -808,6 +865,8 @@ export default function createClient(render,request,origin,now,schedule,clear,se
       return pinView()
     }
     if(a==='left'){
+      if(page==='trustChoice')return now()>=trustReady?requestPin(false,false):true
+      if(page==='trustRetry')return logoutCheck()
       if(page==='letter')return letterMenu()
       if(page==='start'&&google&&ticket)return requestPin(true)
       if(page==='restoreDraft'){returnKeys=null;return review(original)}
@@ -830,6 +889,10 @@ export default function createClient(render,request,origin,now,schedule,clear,se
       if(job.segment+1<job.segments)return readLetter('part',job.segment+1)
       return job.older?readLetter('older',0):home()
     }
+    if(page==='trustNotice')return now()>=trustReady?trustChoice():true
+    if(page==='trustChoice')return now()>=trustReady?requestPin(false,true):true
+    if(page==='trustRetry')return renewTrusted()
+    if(page==='trustManage')return logoutCheck()
     if(page==='logoutCheck')return logout()
     if(page==='retryPin'||page==='pinWait'||page==='pinBusy')return wristKeys()
     if(page==='start'){shortPin=false;return demo?pair():openKeys(true)}
@@ -940,6 +1003,11 @@ export default function createClient(render,request,origin,now,schedule,clear,se
     session.load(s=>{
       if(n!==serial)return
       if(google&&s&&s.ticket){ticket=s;nextPinAt=s.expires-120000;return home()}
+      if(google&&s&&s.trust){
+        trust=s.trust;pending=s.pending||''
+        if(s.recent&&!pending)lastSent={id:s.recent,position:0}
+        return renewTrusted()
+      }
       if(s&&s.token){
         bearer=s.token;expires=s.expires
         if(google){
@@ -958,5 +1026,5 @@ export default function createClient(render,request,origin,now,schedule,clear,se
   return {touch:touch,act:tap(act),key:tap(key),choose:tap(choose),hide:hide,refresh:refresh,close:()=>{
     disconnect();disarm();stop();pausedUntil=0;monitor=null;lastSent=null;cardView=null;drag=null;recentSends=[]
     if(page==='saving'&&pending){pending='';savePending()}
-    returnKeys=null;bookmark=null;repeatRead=null;if(session)session.close();bearer='';pin='';draft='';parent='';job=null;pending='';parts=[];original='';reminder='';keyboard=null}}
+    returnKeys=null;bookmark=null;repeatRead=null;if(session)session.close();trust='';bearer='';pin='';draft='';parent='';job=null;pending='';parts=[];original='';reminder='';keyboard=null}}
 }

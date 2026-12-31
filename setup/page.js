@@ -1,7 +1,7 @@
 'use strict'
 const el=id=>document.getElementById(id)
 const panels=['start','compare','address','sent','failed']
-const local=location.hostname==='127.0.0.1'
+const local=location.hostname==='127.0.0.1'&&!el('siteLabel')
 let token='',epoch=0,deadline=0,poll=null,cutoff=null
 const group=s=>s.slice(0,3)+' '+s.slice(3)
 const url=()=>el('url').value.trim()

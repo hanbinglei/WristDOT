@@ -1,16 +1,18 @@
 {
   "name": "wristdot",
-  "version": "0.6.2-preview.1",
+  "version": "0.6.5-preview.1",
   "private": true,
   "description": "Self-hosted DOT messaging for Xiaomi Smart Band 9 Pro",
   "scripts": {
+    "build:temporary": "node tools/temporary.cjs build",
+    "package:temporary": "node tools/temporary.cjs pack",
     "demo:offline": "node tools/setup-demo.cjs",
     "demo:setup": "node setup/server.cjs",
     "build:setup": "node tools/device-code.cjs build",
     "package:setup": "node tools/device-code.cjs pack",
     "build:universal": "node tools/universal.cjs build",
     "package:universal": "node tools/universal.cjs pack",
-    "package": "node tools/device-code.cjs pack",
+    "package": "node tools/temporary.cjs pack",
     "test": "node --test tests/*.test.cjs",
     "check:setup": "node tools/device-code.cjs check"
   },

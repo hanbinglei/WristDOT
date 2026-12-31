@@ -2,7 +2,9 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),vm=requir
 const {broker,server,demoUrl}=require('../setup/server.cjs')
 const {source}=require('../tools/universal.cjs'),{endpoint}=require('../tools/device-code.cjs')
 const site='https://mock.example',files=source(site)
-function watch(db={},clock={now:1000}){
+function watch(db={},clock={now:1000},label='',dual=false){
+  const files=source(label||dual?'temporary':site,dual?site:'')
+  const target=label?'https://'+label+'.trycloudflare.com':site
   const timers=new Map(),ops=[],google=[],service=broker(()=>clock.now)
   const load=f=>vm.runInNewContext('('+files[f+'.js'].replace('export default ','')+')')
   const api=(op,b)=>service.call(op,b,'browser')
@@ -13,7 +15,7 @@ function watch(db={},clock={now:1000}){
     googleTransport:load('google-transport'),decodeGoogle:load('google-codec'),
     fetch:{fetch:o=>{
       if(o.url===demoUrl){google.push(o);return}
-      if(!o.url.startsWith(site+'/v1/'))throw Error('非模拟网络请求')
+      if(!o.url.startsWith(target+'/v1/'))throw Error('非模拟网络请求')
       const op=o.url.split('/').at(-1)
       ops.push(op)
       const r=service.call(op,JSON.parse(o.data),'band')
@@ -32,7 +34,23 @@ function watch(db={},clock={now:1000}){
     assert.fail('计时器未停止')
   }
   function claim(){
-    p.right()
+    if(dual&&label)p.left()
+    else p.right()
+    if(label){
+      assert.equal(p.v.numbers,true)
+      for(const c of label){
+        if(c==='-')p.key(9)
+        else{
+          const k=p.v.keys.findIndex(s=>s.toLowerCase().includes(c))
+          p.key(/[0-9]/.test(c)?8:k)
+          p.key(p.v.keys.indexOf(c))
+        }
+      }
+      p.done()
+      assert.equal(p.v.body.split('\n').join(''),label)
+      assert.equal(ops.length,0)
+      p.right()
+    }
     const code=p.v.body.slice(0,7).replace(' ','')
     assert.match(code,/^\d{6}$/)
     const r=api('claim',{code});assert.equal(r.code,200)
@@ -182,4 +200,131 @@ test('限制连续取码与尝试，公网模式拒绝错误域名和泄露配�
  const prod=server('https://setup.example')
  await new Promise(ok=>prod.listen(0,'127.0.0.1',ok));t.after(()=>prod.close())
  assert.equal((await fetch('http://127.0.0.1:'+prod.address().port)).status,403)
+})
+
+test('临时站版实走九键、双端核对和保存，重开跳过临时站，不存站点标识',()=>{
+ const label='alpha-xyz-qr0-abc123'
+ const x=watch({},undefined,label)
+ const m=JSON.parse(source('temporary')['manifest.json'])
+ assert.equal(m.versionCode,46)
+ assert.equal(x.p.v.right,'输入站点')
+ x.link()
+ assert.equal(JSON.stringify(x.db).includes(label),false)
+ x.p.onDestroy();x.open()
+ assert.equal(x.p.v.options[0],'获取配对码')
+ assert.deepEqual(x.ops,['start','poll','agree','poll'])
+ assert.equal(x.google.length,0)
+})
+test('手环输站时黑屏、退选、修改、取消均不联网',()=>{
+ const x=watch({},undefined,'ab'),p=x.p
+ p.right();p.key(9);p.done();assert.equal(p.v.numbers,true)
+ p.key(0);p.erase();p.key(0);p.key(0);p.onHide();p.onShow()
+ assert.equal(p.v.typed,'a')
+ p.key(0);p.key(1);p.done();assert.equal(p.v.body,'ab')
+ p.left();p.erase();p.mode()
+ assert.equal(p.v.right,'输入站点')
+ assert.deepEqual(x.ops,[])
+})
+test('手环只接受单段受限域名标识，无法传入第三方完整地址',()=>{
+ const factory=vm.runInNewContext('('+files['setup-post.js'].replace('export default ','')+')')
+ const called=[],p=factory('temporary',o=>called.push(o.url))
+ for(const label of ['bad.invalid','a--b','-ab','a:443','ab/','ab\n','https://x','u@abc','a'.repeat(64)]){
+   assert.equal(p.setSite(label),false)
+   p('start',{},()=>{},()=>{})
+ }
+ assert.deepEqual(called,[])
+})
+
+function enroll(){
+ const x=watch({},undefined,'sun-moon-blue-star'),{p}=x
+ x.link();p.choose(1);x.advance(900);p.right();x.advance(900);p.right()
+ assert.equal(JSON.parse(x.google.at(-1).data).body.permanent,true)
+ x.reply('requestPin',{ticket:'c'.repeat(64),expires:x.clock.now+180000,permanent:true})
+ assert.match(p.v.hint,/永久信任/)
+ for(const i of [1,2,3,4])p.key(i)
+ p.done()
+ assert.equal(JSON.parse(x.google.at(-1).data).body.permanent,true)
+ x.reply('claimPin',{mode:'LIVE',target:'DOT',token:'a'.repeat(64),trust:'b'.repeat(64),day:true,expires:x.clock.now+86400000})
+ assert.equal(p.v.primary,true)
+ x.key='wd.session.'+JSON.parse(x.db['wd.link.v1']).slot
+ assert.deepEqual(JSON.parse(x.db[x.key]),{target:'DOT',trust:'b'.repeat(64)})
+ return x
+}
+test('风险提示需主动确认，取消和快速连点不发码，原期限保持普通配对',()=>{
+ const x=watch(),{p}=x
+ x.link();p.choose(1)
+ assert.equal(p.v.right,'我已了解');assert.match(p.v.body,/遗失/)
+ p.right();assert.equal(p.v.right,'我已了解');p.left()
+ assert.equal(x.google.length,0)
+ p.choose(1);x.advance(801);p.right()
+ assert.equal(p.v.right,'永久信任');p.right()
+ assert.equal(x.google.length,0)
+ p.onBackPress();assert.equal(x.google.length,0)
+ p.choose(1);x.advance(801);p.right();x.advance(801);p.left()
+ assert.deepEqual(JSON.parse(x.google[0].data).body,{confirmed:true})
+})
+test('已信任设备跨年重开，断网保护，恢复后读信只用新会话，退出后清除',()=>{
+ const x=enroll(),{p}=x
+ p.onDestroy();x.clock.now+=400*86400000;x.open()
+ assert.equal(JSON.parse(x.google.at(-1).data).session,'b'.repeat(64))
+ x.google.at(-1).fail()
+ assert.equal(p.v.right,'重试');assert.ok(x.db[x.key])
+ p.right();x.reply('resume',{mode:'LIVE',target:'DOT',token:'d'.repeat(64),expires:x.clock.now+86400000})
+ p.right();assert.equal(JSON.parse(x.google.at(-1).data).session,'d'.repeat(64))
+ x.reply('list',{total:0})
+ p.onBackPress();p.left()
+ assert.equal(p.v.line,'永久信任')
+ p.choose(p.v.options.indexOf('退出配对'));assert.match(p.v.body,/撤销永久信任/)
+ p.right();x.reply('logout',{locked:true})
+ assert.equal(x.db[x.key],'');assert.equal(p.v.line,'尚未配对')
+ assert.ok(x.db['wd.link.v1'])
+})
+test('24 小时到期换取短会话，撤销后回到取码页，不重搭临时站',()=>{
+ const x=enroll()
+ x.advance(86400000)
+ assert.deepEqual(JSON.parse(x.google.at(-1).data).body,{trust:true})
+ x.google.at(-1).success({code:200,data:'WD3START'+Buffer.from(JSON.stringify({op:'resume',code:401,data:{}})).toString('base64url')+'WD3STOP'})
+ assert.equal(x.db[x.key],'');assert.equal(x.p.v.line,'尚未配对')
+ assert.equal(x.ops.length,4)
+})
+
+test('临时站版手环和 Google 脚本联测，永久信任下收发、跨年重开、锁定',()=>{
+ const data=source('temporary')
+ const read=f=>f.startsWith('template/')?Buffer.from(data[f.slice(9)]):require('node:fs').readFileSync(f)
+ require('../workflow/rehearsal.cjs')(read,endpoint=>data['pages/index/index.ux'].replace(
+   /  onInit\(\)\{[\s\S]+?\n  \},/,'  onInit(){this.openDot('+JSON.stringify(endpoint)+',"'+('a'.repeat(24))+'")},'),true)
+})
+
+test('手环普通会话到期和重开后保留取码登记，回执拒绝时提示重新登记',()=>{
+ const x=watch({},undefined,'apple-blue-star-sea'),{p}=x
+ x.link();p.choose(0)
+ const device='9'.repeat(64),slot=JSON.parse(x.db['wd.link.v1']).slot,key='wd.session.'+slot
+ x.reply('requestPin',{ticket:'b'.repeat(64),expires:x.clock.now+180000})
+ for(const i of [1,2,3,4])p.key(i)
+ p.done()
+ x.reply('claimPin',{mode:'LIVE',target:'DOT',token:'a'.repeat(64),device,expires:x.clock.now+1800000})
+ assert.equal(JSON.parse(x.db[key]).device,device)
+ p.onDestroy();x.clock.now+=86400000;x.open()
+ assert.equal(p.v.line,'已登记 · 待配对')
+ assert.deepEqual(JSON.parse(x.db[key]),{device,target:'DOT'})
+ p.choose(0)
+ const q=JSON.parse(x.google.at(-1).data)
+ assert.deepEqual(q.body,{confirmed:true,device})
+ x.google.at(-1).success({code:200,data:'WD3START'+Buffer.from(JSON.stringify({op:'requestPin',code:412,data:{}})).toString('base64url')+'WD3STOP'})
+ assert.equal(p.v.title,'需要登记设备')
+ assert.equal(x.db[key],'');assert.ok(x.db['wd.link.v1'])
+})
+
+test('同一客户端双入口离线演练，六位码无需手环打字，临时站回退独立可用',()=>{
+ for(const label of ['','leaf-one-blue-yellow']){
+   const x=watch({},undefined,label,true)
+   assert.equal(x.p.v.left,'临时站');assert.equal(x.p.v.right,'获取设备码')
+   assert.equal(x.ops.length,0)
+   x.link();x.p.onDestroy();x.open()
+   assert.equal(x.p.v.options[0],'获取配对码')
+   assert.deepEqual(x.ops,['start','poll','agree','poll'])
+ }
+ for(const bad of ['http://setup.example','https://foo.trycloudflare.com','https://setup.invalid','https://user@setup.example','https://foo.example/a']){
+   assert.throws(()=>source('temporary',bad))
+ }
 })

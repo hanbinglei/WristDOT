@@ -32,7 +32,8 @@ function activateBand_(hours){
     try{newMailbox_(owner,target).verify()}catch(e){
       throw Error('本人 Gmail 主地址、DOT 地址格式、Gmail 服务或授权不符。尚未启用。')
     }
-    const config={WD_OWNER:owner,WD_DOT:target,WD_MODE:'LIVE'}
+    // 只在本人首次激活后开放 15 分钟，首台设备认证成功即关。
+    const config={WD_OWNER:owner,WD_DOT:target,WD_MODE:'LIVE','wd.enrollUntil':String(Date.now()+900000)}
     if(hours>0.5)config.WD_SESSION_HOURS=String(hours)
     p.setProperties(config)
     if(compact)p.deleteProperty('WD')
@@ -69,6 +70,18 @@ function pairMyBand(){
     }else need_(cfg.mode==='PAIR_ONLY',403)
     if(Date.now()>=end)throw Error('新码已过期，请重新运行')
     registerPC_(p,cfg,pin,end)
+  })
+}
+// 只能在本人编辑器运行。换设备前先锁定旧设备，防止误顶掉现有登记。
+function openMyBandRegistration(){
+  if(arguments.length)throw Error('只允许本人运行')
+  withLock_(p=>{
+    const cfg=config_(p)
+    if(cfg.mode!=='LIVE'||p.getProperty('wd.device'))throw Error('请先核对原登记，换环时先运行 lockMyBand。')
+    cfg.adapter.verify()
+    p.deleteProperty('wd.wristPairs')
+    p.deleteProperty('wd.pinWrong')
+    p.setProperty('wd.enrollUntil',String(Date.now()+900000))
   })
 }
 function lockMyBand(){

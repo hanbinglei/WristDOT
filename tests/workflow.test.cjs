@@ -32,13 +32,15 @@ function account(mail=owner,dot=target){
    return JSON.parse(Buffer.from(raw.slice(8,-7),'base64url').toString())
  }
  state.pair=()=>{
-   const r=state.call('requestPin',{confirmed:true})
+   const proof=state.device?{device:state.device}:{}
+   const r=state.call('requestPin',{confirmed:true,...proof})
    assert.equal(r.code,200)
    const msg=out.at(-1),body=Buffer.from(msg.split('\r\n\r\n')[1],'base64').toString()
    assert.ok(msg.startsWith('From: '+mail+'\r\nTo: '+mail+'\r\n'))
    const pin=body.match(/配对码  (\d{4})/)[1]
-   const session=state.call('claimPin',{ticket:r.data.ticket,pin})
+   const session=state.call('claimPin',{ticket:r.data.ticket,pin,...proof})
    assert.equal(session.code,200)
+   if(session.data.device)state.device=session.data.device
    return session.data.token
  }
  return state
@@ -84,7 +86,7 @@ test('两种语言的配置指南都包含七步、有效本地链接和同一�
 test('Workflow 单项配置支持全角空格，移除暂存值，激活不发信且不允许改绑',()=>{
  const a=freshAccount(' '+owner+'　'+target.toUpperCase()+' ')
  a.editor.activateMyBand()
- assert.deepEqual(a.db,{WD_OWNER:owner,WD_DOT:target,WD_MODE:'LIVE'})
+ assert.deepEqual(a.db,{WD_OWNER:owner,WD_DOT:target,WD_MODE:'LIVE','wd.enrollUntil':String(a.now+900000)})
  assert.equal(a.out.length,0)
  assert.throws(()=>a.editor.activateMyBand())
  a.pair()
@@ -222,4 +224,126 @@ test('共享 RPK 不使用个人构建参数，多个地址的存储槽由一次
    slots.add(record.slot)
  }
  assert.equal(slots.size,2)
+})
+
+function trustedPair(a){
+ const issued=a.call('requestPin',{confirmed:true,permanent:true})
+ assert.equal(issued.code,200);assert.equal(issued.data.permanent,true)
+ const message=Buffer.from(a.out.at(-1).split('\r\n\r\n')[1],'base64').toString()
+ assert.match(message,/永久信任申请/)
+ const input={pin:message.match(/配对码  (\d{4})/)[1],ticket:issued.data.ticket}
+ assert.equal(a.call('claimPin',input).code,409)
+ const r=a.call('claimPin',{...input,permanent:true})
+ assert.equal(r.code,200);assert.match(r.data.trust,/^[a-f0-9]{64}$/)
+ assert.notEqual(r.data.token,r.data.trust)
+ assert.equal(JSON.stringify(a.db).includes(r.data.trust),false)
+ assert.match(r.data.device,/^[a-f0-9]{64}$/)
+ a.device=r.data.device
+ assert.equal(a.call('claimPin',{...input,permanent:true}).code,412)
+ assert.equal(a.call('claimPin',{...input,device:a.device,permanent:true}).code,409)
+ return r.data
+}
+test('永久信任只允许专用邮箱码，普通取码与既有配对不能提升权限',()=>{
+ const a=account();a.editor.activateMyBand()
+ const q=a.call('requestPin',{confirmed:true})
+ const pin=Buffer.from(a.out[0].split('\r\n\r\n')[1],'base64').toString().match(/配对码  (\d{4})/)[1]
+ const body={pin,ticket:q.data.ticket}
+ assert.equal(a.call('claimPin',{...body,permanent:true}).code,409)
+ const r=a.call('claimPin',body)
+ assert.equal(r.code,200);assert.equal(r.data.trust,undefined)
+ assert.notEqual(a.call('resume',{trust:true},r.data.token).code,200)
+ a.now+=1800001
+ assert.equal(a.call('resume',{resume:true},r.data.token).code,401)
+})
+test('永久信任跨年换短会话，旧令牌失效，长期凭证不能直接查询和发信',()=>{
+ const a=account();a.editor.activateMyBand()
+ const t=trustedPair(a)
+ for(const op of ['list','letters','draft','confirm'])assert.equal(a.call(op,{},t.trust).code,401)
+ assert.equal(a.call('resume',{resume:true},t.token).code,200)
+ a.now+=86400000*400
+ assert.equal(a.call('resume',{resume:true},t.token).code,401)
+ const r=a.call('resume',{trust:true},t.trust)
+ assert.equal(r.code,200);assert.equal(r.data.expires,a.now+86400000)
+ const s=a.call('resume',{trust:true},t.trust)
+ assert.notEqual(r.data.token,s.data.token)
+ assert.equal(a.call('resume',{resume:true},r.data.token).code,401)
+ assert.equal(a.call('resume',{resume:true},s.data.token).code,200)
+ assert.equal(a.out.length,1)
+})
+test('主动退出、远程锁定、禁止永久信任、重新配对、目标变更均阻止旧授权',()=>{
+ for(const reason of ['logout','lock','policy','new','target']){
+   const a=account();a.editor.activateMyBand()
+   const t=trustedPair(a)
+   if(reason==='logout')assert.equal(a.call('logout',{logout:true},t.trust).code,200)
+   if(reason==='lock')a.editor.lockMyBand()
+   if(reason==='policy')a.db.WD_TRUST='OFF'
+   if(reason==='new'){a.now+=70000;a.pair()}
+   if(reason==='target')a.db.WD_DOT='other@dotmail.com'
+   assert.equal(a.call('resume',{trust:true},t.trust).code,401)
+   assert.equal(a.call('resume',{resume:true},t.token).code,401)
+ }
+})
+test('永久信任可单独禁用，已禁用不发新码，普通配对仍可用',()=>{
+ const a=account();a.editor.activateMyBand24h();a.db.WD_TRUST='OFF'
+ assert.equal(a.call('requestPin',{permanent:true,confirmed:true}).code,403)
+ assert.equal(a.out.length,0)
+ assert.equal(a.call('resume',{resume:true},a.pair()).code,200)
+})
+
+test('首次登记限时，凭地址无法持续申请，过期后仅本人可重新开放',()=>{
+ const a=account();a.editor.activateMyBand()
+ a.now+=900000
+ assert.equal(a.call('requestPin',{confirmed:true}).code,412)
+ assert.equal(a.call('openMyBandRegistration',{}).code,400)
+ assert.equal(a.out.length,0)
+ a.editor.openMyBandRegistration()
+ a.pair()
+ assert.ok(!a.db['wd.enrollUntil'])
+ assert.throws(()=>a.editor.openMyBandRegistration())
+ assert.equal(a.out.length,1)
+})
+test('设备取码凭证独立于会话，漏传、混用、跨账号不发信也不消耗取码额度',()=>{
+ const a=account(),b=account('second@example.invalid')
+ for(const w of [a,b]){w.editor.activateMyBand();w.pair();w.now+=1801000}
+ assert.match(a.device,/^[a-f0-9]{64}$/);assert.notEqual(a.device,b.device)
+ assert.ok(!JSON.stringify(a.db).includes(a.device))
+ const rate=a.db['wd.pinRate']
+ for(const device of [undefined,'',b.device,'f'.repeat(64)]){
+   assert.equal(a.call('requestPin',{confirmed:true,device}).code,412)
+ }
+ assert.equal(a.db['wd.pinRate'],rate)
+ assert.equal(a.out.length,1)
+ for(const op of ['resume','draft','confirm','list','logout'])assert.equal(a.call(op,{},a.device).code,401)
+ a.pair();assert.equal(a.out.length,2)
+})
+test('普通退出保留取码登记，远程锁定撤销全部，换环后旧机不能再取码',()=>{
+ const a=account();a.editor.activateMyBand()
+ const t=trustedPair(a),device=t.device
+ assert.notEqual(device,t.trust);assert.notEqual(device,t.token)
+ assert.equal(a.call('logout',{logout:true},t.trust).code,200)
+ assert.equal(a.call('resume',{trust:true},t.trust).code,401)
+ a.now+=61000;a.pair()
+ a.editor.lockMyBand()
+ assert.equal(a.db['wd.device'],undefined)
+ assert.equal(a.call('requestPin',{confirmed:true,device}).code,403)
+ a.editor.openMyBandRegistration()
+ a.now+=61000;delete a.device;a.pair()
+ assert.notEqual(a.device,device)
+ a.now+=61000;assert.equal(a.call('requestPin',{confirmed:true,device}).code,412)
+ assert.equal(a.out.length,3)
+})
+test('私人编辑器的电脑码可恢复登记，旧取码票据随换环撤销',()=>{
+ const a=account();a.editor.activateMyBand()
+ const previous=a.pair(),device=a.device
+ a.now+=61000
+ const r=a.call('requestPin',{confirmed:true,device})
+ a.editor.pairMyBand()
+ const msg=Buffer.from(a.out.at(-1).split('\r\n\r\n')[1],'base64').toString()
+ const pin=msg.match(/配对码  (\d{8})/)[1]
+ const s=a.call('pair',{pin})
+ assert.equal(s.code,200);assert.match(s.data.device,/^[a-f0-9]{64}$/)
+ assert.notEqual(s.data.device,device)
+ assert.equal(a.call('resume',{resume:true},previous).code,401)
+ assert.equal(a.call('claimPin',{device,ticket:r.data.ticket,pin:'0000'}).code,412)
+ assert.equal(a.call('claimPin',{device:s.data.device,ticket:r.data.ticket,pin:'0000'}).code,409)
 })

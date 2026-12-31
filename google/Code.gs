@@ -28,7 +28,10 @@ function withLock_(fn){
 function clearAccess_(p){
   for(const k of ['WD_PIN','wd.pair','wd.pcPins','wd.session','wd.draft','wd.wristPairs'])p.deleteProperty(k)
 }
-function lockBand_(){withLock_(p=>{p.setProperty('wd.pinWrong','3');clearAccess_(p)})}
+function lockBand_(){withLock_(p=>{
+  p.deleteProperty('wd.enrollUntil');p.deleteProperty('wd.device')
+  p.setProperty('wd.pinWrong','3');clearAccess_(p)
+})}
 function issuePairing_(){
   withLock_(p=>{
     const cfg=config_(p)
@@ -70,20 +73,33 @@ function pair_(p,cfg,b){
   if(!rest.some(a=>a.hash===last))p.deleteProperty('WD_PIN')
   write_(p,'wd.pcPins',rest)
   need_(ok,401)
-  return startSession_(p,cfg)
+  return startSession_(p,cfg,false,true)
 }
 function directEnabled_(p,cfg){
   return cfg.mode==='LIVE'&&p.getProperty('WD_DIRECT')==='ON'
 }
-function startSession_(p,cfg){
+function startSession_(p,cfg,permanent,enroll){
   p.deleteProperty('wd.draft')
   const token=randomId_()+randomId_()
-  // 期限由私人项目决定，已签发会话只到原截止时间，恢复时不续期。
-  const hours=cfg.hours||0.5
+  // 普通配对遵守项目期限。永久信任另签发设备凭证，读写会话仍限 24 小时。
+  const trust=permanent?randomId_()+randomId_():''
+  const hours=trust?24:cfg.hours||0.5
   const expires=Date.now()+hours*3600000
   const letters=directEnabled_(p,cfg)
-  write_(p,'wd.session',{scope:cfg.scope,hash:fingerprint_(token),expires:expires,letters:letters,hours:hours})
+  const record={scope:cfg.scope,hash:fingerprint_(token),expires:expires,letters:letters,hours:hours}
+  if(trust)record.trustHash=fingerprint_(trust)
+  // 每个私人项目同时登记一块手环。取码凭证独立于会话和永久信任。
+  let device=''
+  if(enroll&&cfg.mode==='LIVE'){
+    device=randomId_()+randomId_()
+    p.deleteProperty('wd.enrollUntil')
+    clearAccess_(p)
+    write_(p,'wd.device',{scope:cfg.scope,hash:fingerprint_(device)})
+  }
+  write_(p,'wd.session',record)
   const result={token:token,target:'DOT',expires:expires,mode:cfg.mode,letters:letters}
+  if(device)result.device=device
+  if(trust)result.trust=trust
   if(hours===24)result.day=true
   if(hours>24)result.hours=hours
   return result
@@ -97,12 +113,28 @@ function route_(input){
     if(op==='pair'&&input.session==='')return pair_(p,cfg,b)
     if((op==='requestPin'||op==='claimPin')&&input.session==='')return wristPin_(p,cfg,op,b)
     const auth=asJSON_(p,'wd.session')
-    need_(auth&&auth.expires>Date.now()&&auth.scope===cfg.scope&&/^[a-f0-9]{64}$/.test(input.session)&&
-      auth.hash===fingerprint_(input.session),401)
+    need_(auth&&auth.scope===cfg.scope&&/^[a-f0-9]{64}$/.test(input.session),401)
+    const sessionHash=fingerprint_(input.session)
+    const trusted=typeof auth.trustHash==='string'&&auth.trustHash.length>0
+    if(trusted&&(cfg.mode!=='LIVE'||p.getProperty('WD_TRUST')==='OFF')){
+      p.deleteProperty('wd.session');p.deleteProperty('wd.draft');need_(false,401)
+    }
+    // 长期凭证只可换取短期会话或撤销。重开后旧的短期令牌立即失效。
+    if(trusted&&sessionHash===auth.trustHash){
+      if(op==='logout'){fields_(b,'logout');need_(b.logout===true);clearAccess_(p);return {locked:true}}
+      need_(op==='resume'&&b&&b.trust===true,401)
+      fields_(b,'trust')
+      const token=randomId_()+randomId_()
+      auth.hash=fingerprint_(token)
+      auth.expires=Date.now()+86400000
+      write_(p,'wd.session',auth)
+      return {mode:'LIVE',target:'DOT',token:token,expires:auth.expires,letters:auth.letters===true&&directEnabled_(p,cfg)}
+    }
+    need_(auth.expires>Date.now()&&auth.hash===sessionHash,401)
     if(op==='logout'){fields_(b,'logout');need_(b.logout===true);clearAccess_(p);return {locked:true}}
     // 兼容旧会话。缩短策略立即拒绝原长会话，延长策略只对下次配对生效。
     const issued=auth.hours||(auth.day?24:0.5)
-    if(![0.5,24,168,720].includes(issued)||issued>(cfg.hours||0.5)){
+    if(![0.5,24,168,720].includes(issued)||(!trusted&&issued>(cfg.hours||0.5))){
       p.deleteProperty('wd.session');p.deleteProperty('wd.draft')
       need_(false,401)
     }
@@ -236,16 +268,29 @@ function wristPin_(p,cfg,op,b){
   const wrong=Number(p.getProperty('wd.pinWrong')||0)
   need_(Number.isInteger(wrong)&&wrong>=0&&wrong<3,403)
   const now=Date.now()
+  const registered=asJSON_(p,'wd.device')
+  const registrationEnds=Number(p.getProperty('wd.enrollUntil')||0)
+  if(registered){
+    need_(registered.scope===cfg.scope&&b&&typeof b.device==='string'&&/^[a-f0-9]{64}$/.test(b.device)&&
+      fingerprint_(b.device)===registered.hash,412)
+    // 验证后消费该字段，剩余参数继续严格按协议核对，不进入邮件。
+    b=Object.assign({},b);delete b.device
+  }else{
+    need_(!p.getProperty('wd.device')&&Number.isSafeInteger(registrationEnds)&&registrationEnds>now&&registrationEnds<=now+900000,412)
+    need_(!Object.prototype.hasOwnProperty.call(b,'device'),412)
+  }
   const active=(asJSON_(p,'wd.wristPairs')||[]).filter(a=>a.scope===cfg.scope&&a.end>now)
+  const permanent=b&&b.permanent===true
+  if(permanent)need_(p.getProperty('WD_TRUST')!=='OFF',403)
   if(op==='requestPin'){
     const again=Object.prototype.hasOwnProperty.call(b,'ticket')
-    fields_(b,again?'confirmed ticket':'confirmed');need_(b.confirmed===true)
-    if(again)need_(typeof b.ticket==='string'&&/^[a-f0-9]{64}$/.test(b.ticket)&&active.some(a=>a.hash===fingerprint_(b.ticket)),409)
+    fields_(b,permanent?(again?'confirmed permanent ticket':'confirmed permanent'):(again?'confirmed ticket':'confirmed'));need_(b.confirmed===true)
+    if(again)need_(typeof b.ticket==='string'&&/^[a-f0-9]{64}$/.test(b.ticket)&&active.some(a=>a.hash===fingerprint_(b.ticket)&&(a.permanent===true)===permanent),409)
     const times=(asJSON_(p,'wd.pinRate')||[]).filter(t=>t>now-86400000)
     need_(times.length<20&&times.filter(t=>t>now-3600000).length<6&&!times.some(t=>t>now-60000),429)
     // 先记入限额，投递结果不明时禁止自动重试。取码不改变已有会话、草稿或电脑码。
     write_(p,'wd.pinRate',times.concat(now))
-    const ticket=again?b.ticket:randomId_()+randomId_(),end=now+180000
+    const ticket=again?b.ticket:randomId_()+randomId_(),end=registered?now+180000:Math.min(now+180000,registrationEnds)
     const hash=fingerprint_(ticket)
     let pin,proof
     do{
@@ -257,28 +302,28 @@ function wristPin_(p,cfg,op,b){
     need_(owner&&!/[\r\n]/.test(owner)&&fingerprint_(owner+'\n'+p.getProperty('WD_DOT')+'\nLIVE')===cfg.scope,403)
     const until=Utilities.formatDate(new Date(end),'Asia/Tokyo','HH:mm:ss')
     const b64=s=>Utilities.base64Encode(s,Utilities.Charset.UTF_8)
-    const text='仅在刚才点「获取配对码」的手环上输入。\r\n\r\n一次性配对码  '+pin+
+    const text=(registered?'':'首次设备登记。仅在本人准备登记的手环上使用。\r\n\r\n')+(permanent?'永久信任申请。持有手环的人可持续读信、提问。仅在本人选择永久信任时输入。遗失请在私人项目中立即锁定。\r\n\r\n':'')+'仅在刚才点「获取配对码」的手环上输入。\r\n\r\n一次性配对码  '+pin+
       '\r\n日本时间 '+until+' 到期。请勿转发或分享。若非本人申请，请忽略，可在私人项目中停用手环取码。'
-    const raw=['From: '+owner,'To: '+owner,'Subject: =?UTF-8?B?'+b64('腕上DOT 手环配对 · '+until+' 到期')+'?=',
+    const raw=['From: '+owner,'To: '+owner,'Subject: =?UTF-8?B?'+b64((permanent?'腕上DOT 永久信任 · ':'腕上DOT 手环配对 · ')+until+' 到期')+'?=',
       'MIME-Version: 1.0','Content-Type: text/plain; charset=UTF-8','Content-Transfer-Encoding: base64',
       '',b64(text).match(/.{1,76}/g).join('\r\n')].join('\r\n')
     const sent=Gmail.Users.Messages.send({raw:Utilities.base64EncodeWebSafe(raw,Utilities.Charset.UTF_8)},'me')
     need_(sent&&sent.id&&Date.now()<end,503)
-    write_(p,'wd.wristPairs',active.concat({scope:cfg.scope,hash:hash,proof:proof,end:end}))
-    return {ticket:ticket,expires:end}
+    write_(p,'wd.wristPairs',active.concat({scope:cfg.scope,hash:hash,proof:proof,end:end,permanent:permanent}))
+    return permanent?{ticket:ticket,expires:end,permanent:true}:{ticket:ticket,expires:end}
   }
-  fields_(b,'pin ticket')
+  fields_(b,permanent?'permanent pin ticket':'pin ticket')
   need_(typeof b.pin==='string'&&/^\d{4}$/.test(b.pin)&&typeof b.ticket==='string'&&/^[a-f0-9]{64}$/.test(b.ticket))
   const hash=fingerprint_(b.ticket),proof=fingerprint_(b.ticket+'\n'+b.pin)
-  need_(active.some(a=>a.hash===hash),409)
-  if(!active.some(a=>a.hash===hash&&a.proof===proof)){
+  need_(active.some(a=>a.hash===hash&&(a.permanent===true)===permanent),409)
+  if(!active.some(a=>a.hash===hash&&a.proof===proof&&(a.permanent===true)===permanent)){
     p.setProperty('wd.pinWrong',String(wrong+1))
     if(wrong===2){p.deleteProperty('wd.wristPairs');need_(false,403)}
     need_(false,401)
   }
   write_(p,'wd.wristPairs',active.filter(a=>a.proof!==proof))
   p.deleteProperty('wd.pinWrong')
-  return startSession_(p,cfg)
+  return startSession_(p,cfg,permanent,!registered)
 }
 
 // 私人邮箱服务。客户端只允许以固定的会话身份发起操作。

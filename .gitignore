@@ -31,3 +31,6 @@ sign/
 Thumbs.db
 .vscode/
 .idea/
+
+*.dpapi
+*.pfx

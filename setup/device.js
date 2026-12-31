@@ -1,6 +1,32 @@
 // 首次配置专用。与 0.6.1 共用地址存储槽，已有配置时不访问中转。
 export default function deviceSetup(storage,post,render,enter,now,schedule,clear,manage){
   const key='wd.link.v1'
+  const temporary=!!post.setSite
+  let label='',groupKeys=''
+  const zones=['abc','def','ghi','jkl','mno','pqrs','tuv','wxyz','0123456789']
+  function typeSite(note){
+    mode='site'
+    const keys=groupKeys?groupKeys.split(''):['ABC','DEF','GHI','JKL','MNO','PQRS','TUV','WXYZ','123','-']
+    view={typing:true,portrait:true,numbers:true,normal:true,hasText:true,keys:keys,
+      typed:label?label.slice(-13):'输入站点标识',hint:note||(groupKeys?'选择字符':'只输前缀 · 用 - 分隔'),
+      switcher:'取消',eraseText:groupKeys?'返回':'删除',doneText:groupKeys?'':'核对'}
+    if(!hidden)render(view)
+  }
+  function siteKey(i){
+    if(hidden||closed||mode!=='site'||i<0||i>=view.keys.length)return
+    if(!groupKeys&&i<9){groupKeys=zones[i];return typeSite()}
+    const ch=view.keys[i]
+    groupKeys=''
+    if(label.length>=50)return typeSite('最长 50 位')
+    if(ch==='-'&&(!label||label.slice(-1)==='-'))return typeSite('请先输入字母或数字')
+    label+=ch;typeSite()
+  }
+  function checkSite(){
+    if(!post.setSite(label))return typeSite('请检查站点标识')
+    const rows=[]
+    for(let i=0;i<label.length;i+=10)rows.push(label.slice(i,i+10))
+    display('siteCheck','核对站点标识',rows.join('\n'),'修改','获取设备码')
+  }
   let saved=null,view=null,mode='',hidden=false,closed=false,deferred=false
   let serial=0,timer=null,deadline=0,device='',code='',match='',offer=null,allowAt=0,originTime=0
   const valid=v=>v&&typeof v.url==='string'&&/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{30,180}\/exec$/.test(v.url)&&
@@ -29,6 +55,8 @@ export default function deviceSetup(storage,post,render,enter,now,schedule,clear
   function home(reason){
     reset(true)
     if(saved)return display('known','已保存个人服务','部署末八位\n'+tail(saved.url),'重设','进入 DOT')
+    if(temporary&&post.useRelay)return display('dual',reason||'首次设置','请先确认配置站点\n中转会接触地址','临时站','获取设备码')
+    if(temporary)return display('new',reason||'首次设置','电脑启动临时站\n手机连接手环','','输入站点')
     display('new',reason||'首次设置','手机连接手环后\n打开配置网页','','获取设备码')
   }
   function open(){
@@ -71,7 +99,7 @@ export default function deviceSetup(storage,post,render,enter,now,schedule,clear
         try{storage.get({key:key,default:'',fail:fail,success:raw=>{
           if(n!==serial)return
           if(raw!==value)return fail()
-          saved=record;home()
+          saved=record;label='';home()
         }})}catch(e){fail()}
       }})}catch(e){fail()}
     }
@@ -143,6 +171,18 @@ export default function deviceSetup(storage,post,render,enter,now,schedule,clear
   }
   function act(a){
     if(closed||hidden||expired())return true
+    if(mode==='dual'){
+      if(a==='left'){typeSite();return true}
+      if(a==='right'){post.useRelay();start();return true}
+      return false
+    }
+    if(mode==='site'){
+      if(a==='mode'||a==='back'){groupKeys='';home();return true}
+      if(a==='erase'){if(groupKeys)groupKeys='';else label=label.slice(0,-1);typeSite()}
+      if(a==='done'&&!groupKeys)checkSite()
+      return true
+    }
+    if(mode==='siteCheck'&&(a==='left'||a==='back')){typeSite();return true}
     if(mode==='writing'||mode==='loading')return true
     if(a==='left'||a==='back'){
       if(deadline){home('已取消');return true}
@@ -154,7 +194,8 @@ export default function deviceSetup(storage,post,render,enter,now,schedule,clear
       return false
     }
     if(a!=='right'||now()<allowAt)return true
-    if(mode==='new')start()
+    if(mode==='new'&&temporary)typeSite()
+    else if(mode==='new'||mode==='siteCheck')start()
     else if(mode==='waiting'||mode==='approved'||mode==='paused')poll()
     else if(mode==='compare'){
       display('agree','正在核对','请稍候','取消')
@@ -170,7 +211,7 @@ export default function deviceSetup(storage,post,render,enter,now,schedule,clear
     return true
   }
   load()
-  return {act:act,hide:()=>{
+  return {act:act,key:siteKey,hide:()=>{
     hidden=true
     render({title:'腕上DOT',line:'已暂停',body:'',typing:false,card:true,options:[],keys:[],left:'',right:''})
   },refresh:()=>{
